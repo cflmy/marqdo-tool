@@ -73,7 +73,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: cflmy/marqdo
-          ref: 8e3de4a598ab4719fb0aba8f0a391338a2819c01
+          ref: 0bd4489533b166fbed1c9fca889588bcb8ecc38d
           path: .contract
           persist-credentials: false
       - name: Verify public source map
@@ -104,10 +104,18 @@ jobs:
             echo "MARQDO_BIN=$(realpath "$cli_binary")" >> "$GITHUB_ENV"
           fi
           if [ -n "$BUNDLE_URL" ]; then
-            python3 .contract/scripts/public/fetch-runtime.py --url "$BUNDLE_URL"               --sha256 "$BUNDLE_SHA256" --out "$RUNNER_TEMP/bundle.zip"
+            python3 .contract/scripts/public/fetch-runtime.py --url "$BUNDLE_URL"               --sha256 "$BUNDLE_SHA256" --out "$RUNNER_TEMP/bundle-runtime"
             mkdir -p "$RUNNER_TEMP/bundle"
-            unzip -q "$RUNNER_TEMP/bundle.zip" -d "$RUNNER_TEMP/bundle"
-            echo "MARQDO_STDLIB_DIR=$RUNNER_TEMP/bundle" >> "$GITHUB_ENV"
+            # The published Std Bundle is a tar.gz; accept the governed archive
+            # by its real suffix instead of assuming a ZIP package.
+            case "$(basename "$BUNDLE_URL")" in
+              *.zip) unzip -q "$RUNNER_TEMP/bundle-runtime" -d "$RUNNER_TEMP/bundle" ;;
+              *.tar.gz|*.tgz) tar -xzf "$RUNNER_TEMP/bundle-runtime" -C "$RUNNER_TEMP/bundle" ;;
+              *) echo "unsupported Bundle archive: $BUNDLE_URL" >&2; exit 1 ;;
+            esac
+            stdlib_json="$(find "$RUNNER_TEMP/bundle" -maxdepth 3 -name stdlib.json -print -quit)"
+            test -n "$stdlib_json"
+            echo "MARQDO_STDLIB_DIR=$(dirname "$stdlib_json")" >> "$GITHUB_ENV"
           fi
       - name: Resolve and run the governed plan
         shell: bash
@@ -139,6 +147,43 @@ jobs:
             tar -xzf "$MARQDO_CI_OUT/$archive" -C "$RUNNER_TEMP/view-archive-smoke"
             bash view/scripts/install-smoke.sh "$RUNNER_TEMP/view-archive-smoke/marqdo-view/tool.json"
           fi
+          if [ "$COMPONENT" = knowledge ]; then
+            # The governed plan runs `scripts/ci.sh all`, whose release lane
+            # packages and cold-install-smokes the deterministic archive.
+            archive="marqdo-knowledge-$VERSION-x86_64-unknown-linux-gnu.tar.gz"
+            test -f "knowledge/dist/$archive"
+            (
+              cd knowledge/dist
+              sha256sum --check "$archive.sha256"
+              cp "$archive" "$archive.sha256" "FILES.sha256" "$MARQDO_CI_OUT/"
+            )
+            test -f "$MARQDO_CI_OUT/FILES.sha256"
+          fi
+          if [ "$COMPONENT" = prove ] || [ "$COMPONENT" = lint ]; then
+            case "$COMPONENT" in
+              prove) bundle=prove/dist/marqdo-prove-tool ;;
+              lint) bundle=lint/.cache/tool-bundle ;;
+            esac
+            test -f "$bundle/tool.json"
+            test "$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["version"])' "$bundle/tool.json")" = "$VERSION"
+            archive="marqdo-$COMPONENT-$VERSION-x86_64-unknown-linux-gnu.tar.gz"
+            tar --sort=name --owner=0 --group=0 --numeric-owner \
+              --mtime="@$(git show -s --format=%ct HEAD)" -C "$(dirname "$bundle")" \
+              -cf - "$(basename "$bundle")" | gzip -n > "$MARQDO_CI_OUT/$archive"
+            (cd "$MARQDO_CI_OUT" && sha256sum "$archive" > "$archive.sha256")
+            # Cold install and execute the shipped binary from the archive, not
+            # from the development tree.
+            smoke="$RUNNER_TEMP/$COMPONENT-archive-smoke"
+            mkdir -p "$smoke"
+            tar -xzf "$MARQDO_CI_OUT/$archive" -C "$smoke"
+            test -x "$smoke/$(basename "$bundle")/bin/marqdo-$COMPONENT"
+            "$smoke/$(basename "$bundle")/bin/marqdo-$COMPONENT" --version
+            if [ -n "${MARQDO_BIN:-}" ]; then
+              export MARQDO_TOOL_HOME="$smoke/tool-home"
+              "$MARQDO_BIN" tool install "$smoke/$(basename "$bundle")/tool.json"
+              "$MARQDO_BIN" tool remove "$COMPONENT"
+            fi
+          fi
           find . -maxdepth 3 -name 'release-evidence*.json' -exec cp {} "$MARQDO_CI_OUT/" \; 2>/dev/null || true
           {
             echo "component=$COMPONENT"
@@ -160,7 +205,7 @@ jobs:
     if: inputs.publish
     permissions:
       contents: write
-    uses: cflmy/marqdo/.github/workflows/release.yml@8e3de4a598ab4719fb0aba8f0a391338a2819c01
+    uses: cflmy/marqdo/.github/workflows/release.yml@0bd4489533b166fbed1c9fca889588bcb8ecc38d
     with:
       tag: ${{ needs.validate.outputs.tag }}
       version: ${{ inputs.version }}
