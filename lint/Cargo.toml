@@ -1,0 +1,24 @@
+[package]
+name = "marqdo-lint"
+version = "0.2.0"
+edition = "2021"
+rust-version = "1.89"
+description = "面向 Marqdo 可执行文档的独立可读性检查工具"
+
+[dependencies]
+clap = { version = "4.5", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+similar = "2"
+tempfile = "3"
+thiserror = "2"
+toml = "0.8"
+unicode-general-category = "0.6"
+unicode-normalization = "0.1"
+walkdir = "2"
+
+[dev-dependencies]
+comrak = { version = "=1.0.0", default-features = false }
+assert_cmd = "2"
+predicates = "3"

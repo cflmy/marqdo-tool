@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>Marqdo Lint Review Fixture</title>
+<body>
+<h1>@knowledge 反例</h1>
+<h2>@exec 计算会员价格</h2>
+<p>根据用户的会员身份计算最终支付金额。</p>
+<p><code>params(原价: Int, 是否会员: Bool)</code></p>
+<p><strong>最终价格 = 原价</strong></p>
+<ol>
+<li>
+<p>首先判断用户是否有会员资格。</p>
+<p><code>if 是否会员</code></p>
+<p><strong>最终价格 = 原价 * 9 // 10</strong></p>
+<p><code>else</code></p>
+<p><strong>最终价格 = 原价</strong></p>
+<p><code>end</code></p>
+</li>
+</ol>
+<p>返回最终应付金额。</p>
+<p><em>return 最终价格</em></p>
+</body>
+</html>

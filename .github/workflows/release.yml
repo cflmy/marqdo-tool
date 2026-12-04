@@ -1,0 +1,141 @@
+# Thin domain release entry (projected by scripts/project-source.py).
+#
+# One component version per dispatch. The governed plan supplies build/test
+# commands; the governed root release contract publishes the frozen bytes.
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      component:
+        description: Component id (for example std-text)
+        required: true
+        type: string
+      version:
+        description: Component version, for example 0.2.0
+        required: true
+        type: string
+      cli_url:
+        description: Approved public CLI asset URL (required by most components)
+        required: false
+        default: ""
+        type: string
+      cli_sha256:
+        required: false
+        default: ""
+        type: string
+      bundle_url:
+        required: false
+        default: ""
+        type: string
+      bundle_sha256:
+        required: false
+        default: ""
+        type: string
+      publish:
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.validate.outputs.tag }}
+    steps:
+      - name: Validate dispatch inputs
+        id: validate
+        shell: bash
+        env:
+          COMPONENT: ${{ inputs.component }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$COMPONENT" | grep -Eq '^[a-z][a-z0-9-]*$'
+          printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
+          echo "tag=${COMPONENT}-v${VERSION}" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      MARQDO_CI_OUT: ${{ github.workspace }}/ci-out
+    steps:
+      - name: Checkout candidate source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Checkout the governed contract
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: cflmy/marqdo
+          ref: a6fcc9161e6bffcd764e5aeee7e1aee462ce01c8
+          path: .contract
+          persist-credentials: false
+      - name: Verify public source map
+        shell: bash
+        run: python3 .contract/scripts/public/verify-source-map.py --repo-dir .
+      - name: Fetch approved runtimes
+        shell: bash
+        env:
+          CLI_URL: ${{ inputs.cli_url }}
+          CLI_SHA256: ${{ inputs.cli_sha256 }}
+          BUNDLE_URL: ${{ inputs.bundle_url }}
+          BUNDLE_SHA256: ${{ inputs.bundle_sha256 }}
+        run: |
+          set -euo pipefail
+          if [ -n "$CLI_URL" ]; then
+            python3 .contract/scripts/public/fetch-runtime.py --url "$CLI_URL"               --sha256 "$CLI_SHA256" --out "$RUNNER_TEMP/cli-runtime"
+            mkdir -p "$RUNNER_TEMP/cli"
+            case "$(basename "$CLI_URL")" in
+              *.tar.gz|*.tgz) tar -xzf "$RUNNER_TEMP/cli-runtime" -C "$RUNNER_TEMP/cli" ;;
+              *.zip) unzip -q "$RUNNER_TEMP/cli-runtime" -d "$RUNNER_TEMP/cli" ;;
+              *) cp "$RUNNER_TEMP/cli-runtime" "$RUNNER_TEMP/cli/marqdo" ;;
+            esac
+            chmod +x "$RUNNER_TEMP/cli/marqdo" 2>/dev/null || true
+            echo "MARQDO_BIN=$RUNNER_TEMP/cli/marqdo" >> "$GITHUB_ENV"
+          fi
+          if [ -n "$BUNDLE_URL" ]; then
+            python3 .contract/scripts/public/fetch-runtime.py --url "$BUNDLE_URL"               --sha256 "$BUNDLE_SHA256" --out "$RUNNER_TEMP/bundle.zip"
+            mkdir -p "$RUNNER_TEMP/bundle"
+            unzip -q "$RUNNER_TEMP/bundle.zip" -d "$RUNNER_TEMP/bundle"
+            echo "MARQDO_STDLIB_DIR=$RUNNER_TEMP/bundle" >> "$GITHUB_ENV"
+          fi
+      - name: Resolve and run the governed plan
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="${GITHUB_REPOSITORY#*/}"
+          python3 .contract/scripts/public/plan.py --repo "$repo"             --component "${{ inputs.component }}" --out release-plan.json
+          python3 .contract/scripts/public/run-plan.py --plan release-plan.json             --work-dir "$GITHUB_WORKSPACE"
+      - name: Collect assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$MARQDO_CI_OUT"
+          find . -maxdepth 3 -name 'release-evidence*.json' -exec cp {} "$MARQDO_CI_OUT/" \; 2>/dev/null || true
+          echo "component=${{ inputs.component }}" > "$MARQDO_CI_OUT/release-identity.txt"
+          echo "version=${{ inputs.version }}" >> "$MARQDO_CI_OUT/release-identity.txt"
+          echo "source_sha=$(git rev-parse HEAD)" >> "$MARQDO_CI_OUT/release-identity.txt"
+      - name: Upload candidate assets
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: marqdo-tool-assets
+          path: ${{ env.MARQDO_CI_OUT }}
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: [validate, build]
+    if: inputs.publish
+    uses: cflmy/marqdo/.github/workflows/release.yml@a6fcc9161e6bffcd764e5aeee7e1aee462ce01c8
+    with:
+      tag: ${{ needs.validate.outputs.tag }}
+      version: ${{ inputs.version }}
+      component: ${{ inputs.component }}
+      artifact_pattern: marqdo-tool-assets
+      prerelease: true

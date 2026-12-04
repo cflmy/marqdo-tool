@@ -1,0 +1,16 @@
+/target/
+/dist/
+.cargo-home/
+.scratch/
+.marqdo/
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+
+# Local-only release credentials
+.secrets/
+
+# Python tooling cache
+__pycache__/
+*.pyc

@@ -1,0 +1,7 @@
+#!/bin/sh
+# Minimal third-party foreign kernel: the language label "mocklang" is unknown
+# to marqdo-cli. The host writes exactly one request envelope to stdin; this
+# provider consumes it and emits exactly one type-tagged Value Wire value.
+# Args: <source-file>
+cat >/dev/null
+printf '%s' '{"type":"map","entries":{"language":{"type":"text","value":"mocklang"},"result":{"type":"int","decimal":"42"}}}'

@@ -1,0 +1,23 @@
+[package]
+name = "marqdo-prove"
+version = "0.1.0-beta.1"
+edition = "2021"
+rust-version = "1.85"
+license = "Apache-2.0"
+description = "Static, link-driven mathematical proof checking for Marqdo knowledge documents"
+repository = "https://github.com/cflmy/marqdo-prove"
+
+[[bin]]
+name = "marqdo-prove"
+path = "src/main.rs"
+
+[dependencies]
+libc = "0.2"
+num-bigint = "0.4"
+num-traits = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+
+[profile.release]
+opt-level = 2

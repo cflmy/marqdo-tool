@@ -1,0 +1,20 @@
+# Template only. build.sh writes build/plugin.yaml with the host target triple
+# and the real artifact SHA-256; the zero digest here is never loadable.
+plugin:
+  name: demo.ext
+  version: 0.1.0
+  abi: "^1.0"
+  kind: worker
+  exports:
+    - name: solver.add
+      signature: "($a: Int, $b: Int) -> Int"
+    - name: solver.neg
+      signature: "($a: Int) -> Int"
+    - name: quant.scale
+      signature: "($a: Int) -> Int"
+  requires:
+    - math.compute
+  artifacts:
+    - target: x86_64-unknown-linux-gnu
+      file: plugin.so
+      sha256: "0000000000000000000000000000000000000000000000000000000000000000"

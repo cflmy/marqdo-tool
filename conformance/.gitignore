@@ -1,0 +1,7 @@
+# Build outputs (rebuilt by build.sh on each machine; never committed)
+plugin/build/
+provider/build/
+kernel/mocklang.sha256
+tests/__pycache__/
+evidence/results.json
+kernel/build/

@@ -1,0 +1,5 @@
+# bad
+
+## @exec broken
+
+`return +`

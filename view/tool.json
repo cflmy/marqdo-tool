@@ -1,0 +1,13 @@
+{
+  "schema": "marqdo.cli-tool",
+  "schema_version": 1,
+  "name": "marqdo-view",
+  "version": "0.3.0",
+  "command": "view",
+  "entrypoint": "bin/marqdo-view",
+  "requires": {
+    "api_revision": 1,
+    "analysis": 3,
+    "observation": 1
+  }
+}

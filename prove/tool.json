@@ -1,0 +1,12 @@
+{
+  "schema": "marqdo.cli-tool",
+  "schema_version": 1,
+  "name": "marqdo.prove",
+  "version": "0.1.0-beta.1",
+  "command": "prove",
+  "entrypoint": "bin/marqdo-prove",
+  "requires": {
+    "api_revision": 1,
+    "analysis": 3
+  }
+}

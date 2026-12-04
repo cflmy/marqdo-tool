@@ -1,0 +1,261 @@
+{
+  "schema": "marqdo.ext-fixture-results",
+  "schema_version": 1,
+  "tool_sha": "e6768cff2ad7e38297b79c7d5619737cddd4c295",
+  "cli_binary_sha256": "28e3776dd3d0ee9134323dd449edb9a7b5d2d8a5e6d3225845f54fc818397c74",
+  "os": "linux",
+  "arch": "x86_64",
+  "results": {
+    "callable_registry": "PASS",
+    "plugin_worker": "PASS",
+    "foreign_kernel": "PASS",
+    "resource_provider_cli": "PASS",
+    "package_pinned_git": "PASS",
+    "tool_analysis_consumer": "PASS",
+    "negative_security": "PASS"
+  },
+  "cases": [
+    {
+      "category": "plugin_worker",
+      "name": "plugin check is static and succeeds",
+      "status": "PASS",
+      "detail": "exit 0",
+      "commands": [
+        "<workspace>/marqdo-cli/target/release/marqdo check <workspace>/marqdo-extension-conformance/plugin/demo.mq.md --plugin <workspace>/marqdo-extension-conformance/plugin/build"
+      ],
+      "error_codes": []
+    },
+    {
+      "category": "plugin_worker",
+      "name": "worker plugin executes three exports",
+      "status": "PASS",
+      "detail": "exit 0",
+      "commands": [
+        "<workspace>/marqdo-cli/target/release/marqdo run <workspace>/marqdo-extension-conformance/plugin/demo.mq.md --plugin <workspace>/marqdo-extension-conformance/plugin/build --allow-plugin demo.ext"
+      ],
+      "error_codes": []
+    },
+    {
+      "category": "callable_registry",
+      "name": "missing plugin export is symbol.unknown",
+      "status": "PASS",
+      "detail": "exit 1",
+      "commands": [
+        "<workspace>/marqdo-cli/target/release/marqdo run <workspace>/marqdo-extension-conformance/plugin/negative-missing-export.mq.md --plugin <workspace>/marqdo-extension-conformance/plugin/build --allow-plugin demo.ext"
+      ],
+      "error_codes": [
+        "symbol.unknown"
+      ]
+    },
+    {
+      "category": "callable_registry",
+      "name": "bad plugin args fail statically",
+      "status": "PASS",
+      "detail": "exit 1",
+      "commands": [
+        "<workspace>/marqdo-cli/target/release/marqdo check <workspace>/marqdo-extension-conformance/plugin/negative-bad-args.mq.md --plugin <workspace>/marqdo-extension-conformance/plugin/build"
+      ],
+      "error_codes": [
+        "call.arity"
+      ]
+    },
+    {
+      "category": "negative_security",
+      "name": "plugin without grant is permission.denied",
+      "status": "PASS",
+      "detail": "exit 1",
+      "commands": [
+        "<workspace>/marqdo-cli/target/release/marqdo run <workspace>/marqdo-extension-conformance/plugin/demo.mq.md --plugin <workspace>/marqdo-extension-conformance/plugin/build"
+      ],
+      "error_codes": []
+    },
+    {
+      "category": "negative_security",
+      "name": "tampered plugin artifact fails before main",
+      "status": "PASS",
+      "detail": "exit 1",
+      "commands": [
+        "<workspace>/marqdo-cli/target/release/marqdo run <workspace>/marqdo-extension-conformance/plugin/demo.mq.md --plugin /tmp/ext-plugin-tamper-v6edvz5v --allow-plugin demo.ext"
+      ],
+      "error_codes": [
+        "ext.artifact_integrity"
+      ]
+    },
+    {
+      "category": "negative_security",
+      "name": "check does not require the plugin artifact to exist",
+      "status": "PASS",
+      "detail": "exit 0",
+      "commands": [
+        "<workspace>/marqdo-cli/target/release/marqdo check <workspace>/marqdo-extension-conformance/plugin/demo.mq.md --plugin /tmp/ext-plugin-missing-h1ni5c8z"
+      ],
+      "error_codes": []
+    },
+    {
+      "category": "foreign_kernel",
+      "name": "unknown language mocklang executes",
+      "status": "PASS",
+      "detail": "exit 0",
+      "commands": [
+        "<workspace>/marqdo-cli/target/release/marqdo run <workspace>/marqdo-extension-conformance/kernel/demo.mq.md --kernel <workspace>/marqdo-extension-conformance/kernel/build/kernel.json --allow-foreign"
+      ],
+      "error_codes": []
+    },
+    {
+      "category": "negative_security",
+      "name": "foreign kernel without grant is denied",
+      "status": "PASS",
+      "detail": "exit 1",
+      "commands": [
+        "<workspace>/marqdo-cli/target/release/marqdo run <workspace>/marqdo-extension-conformance/kernel/demo.mq.md --kernel <workspace>/marqdo-extension-conformance/kernel/build/kernel.json"
+      ],
+      "error_codes": []
+    },
+    {
+      "category": "resource_provider_cli",
+      "name": "provider v2 reads five bytes through the CLI",
+      "status": "PASS",
+      "detail": "exit 0",
+      "commands": [
+        "<workspace>/marqdo-cli/target/release/marqdo run <workspace>/marqdo-extension-conformance/provider/demo.mq.md --provider <workspace>/marqdo-extension-conformance/provider/build/provider.json --allow-provider demo.sensor --json"
+      ],
+      "error_codes": []
+    },
+    {
+      "category": "negative_security",
+      "name": "provider without grant is denied",
+      "status": "PASS",
+      "detail": "exit 1",
+      "commands": [
+        "<workspace>/marqdo-cli/target/release/marqdo run <workspace>/marqdo-extension-conformance/provider/demo.mq.md --provider <workspace>/marqdo-extension-conformance/provider/build/provider.json"
+      ],
+      "error_codes": [
+        "permission.denied"
+      ]
+    },
+    {
+      "category": "negative_security",
+      "name": "provider v1 schema is rejected without migration",
+      "status": "PASS",
+      "detail": "exit 2",
+      "commands": [
+        "<workspace>/marqdo-cli/target/release/marqdo run <workspace>/marqdo-extension-conformance/provider/demo.mq.md --provider /tmp/ext-provider-v1-50somoy5/provider.json --allow-provider demo.sensor"
+      ],
+      "error_codes": [
+        "ext.unsupported_provider_schema"
+      ]
+    },
+    {
+      "category": "negative_security",
+      "name": "provider artifact digest tamper is rejected",
+      "status": "PASS",
+      "detail": "exit 1",
+      "commands": [
+        "<workspace>/marqdo-cli/target/release/marqdo run <workspace>/marqdo-extension-conformance/provider/demo.mq.md --provider /tmp/ext-provider-tamper-zob4n9dc/provider.json --allow-provider demo.sensor"
+      ],
+      "error_codes": [
+        "ext.artifact_integrity"
+      ]
+    },
+    {
+      "category": "negative_security",
+      "name": "pure and strict modes reject provider flags",
+      "status": "PASS",
+      "detail": "exit 2",
+      "commands": [
+        "<workspace>/marqdo-cli/target/release/marqdo run <workspace>/marqdo-extension-conformance/provider/demo.mq.md --mode pure --provider <workspace>/marqdo-extension-conformance/provider/build/provider.json --allow-provider demo.sensor"
+      ],
+      "error_codes": []
+    },
+    {
+      "category": "negative_security",
+      "name": "strict mode rejects provider flags",
+      "status": "PASS",
+      "detail": "exit 2",
+      "commands": [
+        "<workspace>/marqdo-cli/target/release/marqdo run <workspace>/marqdo-extension-conformance/provider/demo.mq.md --mode strict --provider <workspace>/marqdo-extension-conformance/provider/build/provider.json --allow-provider demo.sensor"
+      ],
+      "error_codes": []
+    },
+    {
+      "category": "tool_analysis_consumer",
+      "name": "independent tool consumes Analysis v2",
+      "status": "PASS",
+      "detail": "exit 0",
+      "commands": [
+        "<workspace>/marqdo-cli/target/release/marqdo tool install <workspace>/marqdo-extension-conformance/tool/tool.json"
+      ],
+      "error_codes": []
+    },
+    {
+      "category": "tool_analysis_consumer",
+      "name": "registered tool command dispatches",
+      "status": "PASS",
+      "detail": "exit 0",
+      "commands": [
+        "<workspace>/marqdo-cli/target/release/marqdo inspect-ext <workspace>/marqdo-extension-conformance/tool/demo.mq.md"
+      ],
+      "error_codes": []
+    },
+    {
+      "category": "negative_security",
+      "name": "tool install rejects unknown entrypoint traversal",
+      "status": "PASS",
+      "detail": "exit 1",
+      "commands": [
+        "<workspace>/marqdo-cli/target/release/marqdo tool install /tmp/ext-tool-bad-ll4pa2t_"
+      ],
+      "error_codes": []
+    },
+    {
+      "category": "tool_analysis_consumer",
+      "name": "tool remove unregisters",
+      "status": "PASS",
+      "detail": "exit 0",
+      "commands": [
+        "<workspace>/marqdo-cli/target/release/marqdo tool remove inspect-ext"
+      ],
+      "error_codes": []
+    },
+    {
+      "category": "package_pinned_git",
+      "name": "pinned Git .mq.md library runs from a separate repo",
+      "status": "PASS",
+      "detail": "exit 0",
+      "commands": [
+        "<workspace>/marqdo-cli/target/release/marqdo lock",
+        "<workspace>/marqdo-cli/target/release/marqdo sync"
+      ],
+      "error_codes": []
+    },
+    {
+      "category": "package_pinned_git",
+      "name": "consumer runs the pinned dependency",
+      "status": "PASS",
+      "detail": "exit 0",
+      "commands": [
+        "<workspace>/marqdo-cli/target/release/marqdo check index.mq.md",
+        "<workspace>/marqdo-cli/target/release/marqdo run index.mq.md --json"
+      ],
+      "error_codes": []
+    },
+    {
+      "category": "package_pinned_git",
+      "name": "verified cache still runs after moving the checkout and deleting the source",
+      "status": "PASS",
+      "detail": "exit 0",
+      "commands": [
+        "<workspace>/marqdo-cli/target/release/marqdo run index.mq.md"
+      ],
+      "error_codes": []
+    },
+    {
+      "category": "negative_security",
+      "name": "frozen CLI binary did not change",
+      "status": "PASS",
+      "detail": "sha256 28e3776dd3d0ee9134323dd449edb9a7b5d2d8a5e6d3225845f54fc818397c74",
+      "commands": [],
+      "error_codes": []
+    }
+  ]
+}

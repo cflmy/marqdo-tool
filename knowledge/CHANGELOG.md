@@ -1,0 +1,97 @@
+# Changelog
+
+All notable changes to `marqdo-knowledge`. The project follows SemVer for the
+tool version; schema and protocol revisions are independent numbers. This beta
+line makes no stable-version claim.
+
+## 0.1.0-beta.3 — 2026-11-26
+
+CI release-lane fix; no tool-behaviour changes. Supersedes beta.2, whose
+tag-only lane failed before producing an archive.
+
+### Fixed
+
+- Woodpecker and GitHub tag-release lanes build `target/release/marqdo-knowledge`
+  with `--locked` before invoking the deterministic packager.
+- `tools/release/package.py` reports a corrective error instead of a traceback
+  when the release binary is missing.
+
+### Withdrawn
+
+- `v0.1.0-beta.2` — tag-only release lane failed; no archive or Gitea release
+  was produced. Use `v0.1.0-beta.3`.
+
+## 0.1.0-beta.2 — 2026-11-26
+
+Release-engineering beta; no tool-behaviour changes from beta.1. Supersedes
+beta.1 for the release archive/pipeline.
+
+### Added
+
+- Deterministic Python packager (`tools/release/package.py`) with sorted entries,
+  commit-timestamp mtimes, fixed uid/gid/modes, gzip without timestamp, and
+  dirty-tree / SOURCE_SHA / version refusal.
+- Per-file `FILES.sha256` manifest and expanded `RELEASE_INFO.json`.
+- Cold-install smoke verifier (`tools/release/smoke.py`) with checksum, manifest,
+  source-SHA and version checks plus install/help/compile/query/check/remove.
+- `tools/ci/test_release_metadata.py` metadata-consistency CI gate.
+
+### Changed
+
+- Woodpecker and GitHub release lanes use the deterministic packager and smoke
+  verifier; `scripts/package-release.sh` and `scripts/verify-release.sh` are thin
+  wrappers. Release gates and the frozen-SHA procedure are documented in
+  `docs/ci.md` and `docs/releasing.md`.
+
+## 0.1.0-beta.1 — 2026-11-26
+
+First beta. One derived SQLite artifact, three business commands, current public
+Analysis v3 as the only Marqdo program-semantics input, OKF v0.3 recognition and
+an explicit opt-in semantic channel.
+
+### Added
+
+- `compile`: deterministic discovery, exact UTF-8 source snapshot with content
+  digests, plain CommonMark/GFM projection, real `marqdo check --emit` Analysis
+  consumption, unified graph, single SQLite projection, atomic rebuild and
+  transactional incremental update with digest-guarded facts reuse.
+- `check`: static source/Analysis/reference checks, database structure and
+  currentness checks, no knowledge-base writes, `--okf` conformance mode.
+- `query`: exact canonical-id/alias/unique-name lookup, weighted FTS5 lexical
+  search (CJK bigram segmentation), bounded fuzzy gram/edit-distance recall,
+  weighted RRF fusion, budgeted graph expansion, document/execution/hybrid
+  slices with exact source text and 32 KiB default budget, Markdown and JSON
+  output, stale-snapshot refusal unless `--snapshot`.
+- OKF v0.3: concept/`index.md`/`log.md` roles, metadata preservation, concept-id
+  aliases, `resource` reference edges, `check --okf` conformance validation.
+- Semantic channel: OpenAI-compatible `POST /embeddings`, explicit opt-in,
+  loopback HTTP or TLS-only remote with `--allow-remote-embedding`, strict
+  response validation and all-or-nothing vector publication.
+- Packaging: `tool.json`, release archive script, cold-install verification
+  script, CI workflow, mixed example, executed evidence records.
+- Tests: 104 unit tests plus integration suites for compile, storage, query,
+  OKF, embeddings, and the real core CLI boundary (139 tests total in the
+  recorded run).
+
+### Security
+
+- No knowledge execution, plugin loading, foreign kernel, network document
+  fetch or shell invocation.
+- Root-confined filesystem access; symlinks skipped; traversal/absolute/drive/
+  NUL paths rejected; referenced binaries never text-indexed.
+- Offline by default; only an explicitly configured embedding endpoint performs
+  network I/O. Credentials are read from the environment and never stored.
+- Atomic publication and rollback; foreign or old databases are never silently
+  overwritten or migrated.
+
+### Known limitations (see docs/STATUS.md)
+
+- Real-model semantic quality and the specification §16 retrieval/performance
+  benchmarks are NOT RUN; no threshold is claimed.
+- Linux x86_64 only.
+- Incremental compiles avoid re-analysis but still rewrite the projection inside
+  one transaction; the write-volume benchmark is unmeasured.
+- OKF bundle-root absolute links are resolved by `check --okf`; `compile` keeps
+  Native semantics.
+- Single-character CJK queries use a bounded probe and may be truncated.
+- No migration: schema revision changes require `compile --rebuild`.

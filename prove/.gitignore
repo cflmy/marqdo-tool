@@ -1,0 +1,22 @@
+# LOCAL ONLY release/CI credentials — never commit
+/.secrets/
+
+# Rust build output
+/dist/
+/target/
+
+# Local development toolchain and scratch space (not part of the deliverable)
+/.tool/
+/.tmp/
+
+# Lean build output and downloaded dependencies; see lean/lean-toolchain and
+# lean/lake-manifest.json for the pinned identities.
+lean/.lake/
+lean/scratch/
+
+# Generated Marqdo cache directories are per-user artifacts; never commit them.
+**/.marqdo/
+
+# Backend scratch/build state generated at runtime
+lean/.marqdo-gen/
+lean/MarqdoProof/Generated/
