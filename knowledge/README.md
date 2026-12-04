@@ -25,9 +25,9 @@ and no separate knowledge IR file.
 
 ## Release
 
-Current release: **`0.1.0-beta.3`** (beta channel, Linux x86_64). See
+Current release: **`0.1.0-beta.4`** (beta channel, Linux x86_64). See
 [`CHANGELOG.md`](CHANGELOG.md) and
-[`docs/releases/0.1.0-beta.3.md`](docs/releases/0.1.0-beta.3.md) for what is
+[`docs/releases/0.1.0-beta.4.md`](docs/releases/0.1.0-beta.4.md) for what is
 included and what is explicitly NOT done. CI/CD configuration is described in
 [`docs/ci.md`](docs/ci.md); the release procedure is in
 [`docs/releasing.md`](docs/releasing.md).
@@ -66,7 +66,7 @@ marqdo knowledge query QUERY [--root ROOT] [--exact] [--kind KIND] [--limit N]
 
 See [`spec/knowledge.md`](spec/knowledge.md) for the contract,
 [`docs/architecture/OVERVIEW.md`](docs/architecture/OVERVIEW.md) for the
-internal architecture and [`docs/evidence/`](docs/evidence/) for executed
+internal architecture and `docs/evidence/` for executed
 evidence. Release verification: `MARQDO_BIN=/path/to/marqdo scripts/ci.sh release`.
 
 ## License

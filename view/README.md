@@ -8,7 +8,7 @@ Observation revision 1——附着回原文，而不是把文档翻译成另一�
 - **当前分层与契约**：[`docs/architecture/observation-v1-and-analysis-v3.md`](docs/architecture/observation-v1-and-analysis-v3.md)
 - 当前契约决策：[ADR-0012](docs/decisions/0012-rc4-current-contracts.md)
 - 完整阅读与结果导出：[实施 RFC](docs/architecture/RFC-VIEW-0001-complete-reader.md) · [设计图](docs/design/complete-reader.png)
-- 验收标准与证据：[`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md) · [`docs/evidence/`](docs/evidence/README.md)
+- 验收标准与证据：[`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md) · `docs/evidence/`
 - 旧 0.2.0 基线（历史）：[`docs/architecture/RFC-VIEW-0002.md`](docs/architecture/RFC-VIEW-0002.md)
 - 冻结 CLI 合同审计：[`docs/audits/protocol-contract-0002.md`](docs/audits/protocol-contract-0002.md)
 - 兼容性：[`COMPATIBILITY.md`](COMPATIBILITY.md) / 变更：[`CHANGELOG.md`](CHANGELOG.md)
@@ -23,7 +23,7 @@ Observation revision 1——附着回原文，而不是把文档翻译成另一�
 ## 能力（0.3.0 实现范围）
 
 > 下表的“实现”表示当前代码路径按 rc.6 契约实现；`PASS/FAIL/UNVERIFIED` 的机器
-> 验收结论只以 [`docs/evidence/`](docs/evidence/README.md) 中绑定 CLI 源码 SHA 的
+> 验收结论只以 `docs/evidence/` 中绑定 CLI 源码 SHA 的
 > manifest 为准。new manifest 生成前，全部发布门禁在 STATUS 中保持 `UNVERIFIED`。
 
 | 能力 | 状态 |

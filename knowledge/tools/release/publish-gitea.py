@@ -17,7 +17,7 @@ import uuid
 from pathlib import Path
 
 FORGE = "https://git.cflmy.cn"
-CI = "https://ci.cflmy.cn"
+CI = "https://github.com/cflmy/marqdo/actions"
 REPO = "cflmy/marqdo-knowledge"
 ROOT = Path(__file__).resolve().parents[2]
 TAG = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?")

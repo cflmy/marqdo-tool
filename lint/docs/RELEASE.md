@@ -71,5 +71,5 @@
 - rc.4 时代 stdlib 部分参数 span 的展示问题不参与规则对齐（输入侧已知限制）；
   新规则只读取 `units[]`/`references[]`/`imports[]` 的稳定字段。
 - CI 镜像仍提供 rc.5 二进制；迁移到 rc.6 由仓库工单
-  [marqdo-lint#11](https://github.com/cflmy/marqdo-lint/issues/11) 跟踪。仓库接受
+  [marqdo-lint#11](https://github.com/cflmy/marqdo-tool/issues) 跟踪。仓库接受
   rc.4–rc.6 同一 Analysis 3 字段集合，因此镜像刷新不属于规则代码改动。

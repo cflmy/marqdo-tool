@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       component:
-        description: Component id (for example std-text)
+        description: Component id (for example view)
         required: true
         type: string
       version:
@@ -73,7 +73,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: cflmy/marqdo
-          ref: d8c38c72227a47dfacaa12eeaaee3ad1b46d7b85
+          ref: 38f04c0f4623a78edb308928b2b39b991143230e
           path: .contract
           persist-credentials: false
       - name: Verify public source map
@@ -96,8 +96,12 @@ jobs:
               *.zip) unzip -q "$RUNNER_TEMP/cli-runtime" -d "$RUNNER_TEMP/cli" ;;
               *) cp "$RUNNER_TEMP/cli-runtime" "$RUNNER_TEMP/cli/marqdo" ;;
             esac
-            chmod +x "$RUNNER_TEMP/cli/marqdo" 2>/dev/null || true
-            echo "MARQDO_BIN=$RUNNER_TEMP/cli/marqdo" >> "$GITHUB_ENV"
+            # The release archive is nested (marqdo-<version>-<target>/marqdo), so
+            # resolve the executable instead of assuming a flat extraction.
+            cli_binary="$(find "$RUNNER_TEMP/cli" -maxdepth 3 -type f -name marqdo -print -quit)"
+            test -n "$cli_binary"
+            chmod +x "$cli_binary"
+            echo "MARQDO_BIN=$(realpath "$cli_binary")" >> "$GITHUB_ENV"
           fi
           if [ -n "$BUNDLE_URL" ]; then
             python3 .contract/scripts/public/fetch-runtime.py --url "$BUNDLE_URL"               --sha256 "$BUNDLE_SHA256" --out "$RUNNER_TEMP/bundle.zip"
@@ -109,18 +113,40 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          mkdir -p .git/info
+          printf '%s\n' '/.contract/' '/ci-out/' '/release-plan.json' >> .git/info/exclude
           repo="${GITHUB_REPOSITORY#*/}"
-          python3 .contract/scripts/public/plan.py --repo "$repo"             --component "${{ inputs.component }}" --out release-plan.json
-          python3 .contract/scripts/public/run-plan.py --plan release-plan.json             --work-dir "$GITHUB_WORKSPACE"
+          python3 .contract/scripts/public/plan.py --repo "$repo" \
+            --component "${{ inputs.component }}" --out release-plan.json
+          python3 .contract/scripts/public/run-plan.py --plan release-plan.json \
+            --work-dir "$GITHUB_WORKSPACE"
       - name: Collect assets
         shell: bash
+        env:
+          COMPONENT: ${{ inputs.component }}
+          VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
           mkdir -p "$MARQDO_CI_OUT"
+          if [ "$COMPONENT" = view ]; then
+            archive="marqdo-view-$VERSION-x86_64-unknown-linux-gnu.tar.gz"
+            (
+              cd view/dist
+              sha256sum --check "$archive.sha256"
+              cp "$archive" "$archive.sha256" "$MARQDO_CI_OUT/"
+            )
+            mkdir -p "$RUNNER_TEMP/view-archive-smoke"
+            tar -xzf "$MARQDO_CI_OUT/$archive" -C "$RUNNER_TEMP/view-archive-smoke"
+            bash view/scripts/install-smoke.sh "$RUNNER_TEMP/view-archive-smoke/marqdo-view/tool.json"
+          fi
           find . -maxdepth 3 -name 'release-evidence*.json' -exec cp {} "$MARQDO_CI_OUT/" \; 2>/dev/null || true
-          echo "component=${{ inputs.component }}" > "$MARQDO_CI_OUT/release-identity.txt"
-          echo "version=${{ inputs.version }}" >> "$MARQDO_CI_OUT/release-identity.txt"
-          echo "source_sha=$(git rev-parse HEAD)" >> "$MARQDO_CI_OUT/release-identity.txt"
+          {
+            echo "component=$COMPONENT"
+            echo "version=$VERSION"
+            echo "source_sha=$(git rev-parse HEAD)"
+            echo "platform=x86_64-unknown-linux-gnu"
+            echo "run_url=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          } > "$MARQDO_CI_OUT/release-identity.txt"
       - name: Upload candidate assets
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -132,7 +158,9 @@ jobs:
   publish:
     needs: [validate, build]
     if: inputs.publish
-    uses: cflmy/marqdo/.github/workflows/release.yml@d8c38c72227a47dfacaa12eeaaee3ad1b46d7b85
+    permissions:
+      contents: write
+    uses: cflmy/marqdo/.github/workflows/release.yml@38f04c0f4623a78edb308928b2b39b991143230e
     with:
       tag: ${{ needs.validate.outputs.tag }}
       version: ${{ inputs.version }}

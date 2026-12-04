@@ -5,7 +5,7 @@ edition = "2021"
 rust-version = "1.85"
 license = "Apache-2.0"
 description = "Static, link-driven mathematical proof checking for Marqdo knowledge documents"
-repository = "https://github.com/cflmy/marqdo-prove"
+repository = "https://github.com/cflmy/marqdo-tool"
 
 [[bin]]
 name = "marqdo-prove"

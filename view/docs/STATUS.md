@@ -39,7 +39,7 @@
 | 函数原位输入、显式确认、ValueWire 和临时审计 | 实现 | `src/execution/`、`src/reader/result_value.rs`、`assets/reader.js` |
 
 对应工单的当前候选和 CI 记录在组件 PR。Harness 消费者组合、发布与父级晋升各需独立证据。
-[marqdo-view #18](https://github.com/cflmy/marqdo-view/pulls/18)
+[marqdo-view #18](https://github.com/cflmy/marqdo-tool/issues)
 
 ## 历史发布门禁 G01–G12（issue #5）
 

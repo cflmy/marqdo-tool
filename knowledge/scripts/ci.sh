@@ -1,5 +1,5 @@
 #!/bin/sh
-# Local CI lanes mirroring .woodpecker/main.yml and .github/workflows/ci.yml.
+# Local CI lanes called by the governed GitHub Actions workflow.
 #
 #   scripts/ci.sh test      fmt + clippy + locked workspace tests
 #   scripts/ci.sh minimum   MSRV check on Rust 1.89 (requires rustup)

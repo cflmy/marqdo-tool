@@ -7,12 +7,12 @@ must not be claimed as passing.
 ## Release state
 
 - Channel: **beta** (`0.1.0-beta.3`), Linux x86_64. Not a stable claim.
-- Release: <https://github.com/cflmy/marqdo-knowledge/releases/tag/v0.1.0-beta.3>
+- Release: <https://github.com/cflmy/marqdo-tool/releases>
   (prerelease; tag commit `3edad237cfa92fc59822cfa13dd5480c3fac6532`; published
   archive SHA-256
   `feaa99701c01123c6eab3e804226dbb4096c3272b1e4f917c421233948198c55`).
 - Release notes: [`releases/0.1.0-beta.3.md`](releases/0.1.0-beta.3.md);
-  release evidence: [`evidence/2026-11-26-beta.3-release.md`](evidence/2026-11-26-beta.3-release.md).
+  release evidence: `evidence/2026-11-26-beta.3-release.md`.
 - `v0.1.0-beta.2` was withdrawn (release lane failed before packaging); its tag
   was deleted.
 - CI/CD: [`.woodpecker/main.yml`](../.woodpecker/main.yml),

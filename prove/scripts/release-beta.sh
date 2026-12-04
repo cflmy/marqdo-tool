@@ -46,7 +46,7 @@ case "$version" in
 esac
 tag="v$version"
 
-git_repo="https://github.com/cflmy/marqdo-prove.git"
+git_repo="https://github.com/cflmy/marqdo-tool/blob/main/.git"
 gitea_api="https://git.cflmy.cn/api/v1/repos/cflmy/marqdo-prove"
 
 # Transient credential helper: the token stays in the environment and is not

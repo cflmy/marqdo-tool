@@ -14,7 +14,7 @@ cat > "$WORK/project/marqdo.yaml" <<'YAML'
 project:
   name: demo
   version: 0.1.0
-  marqdo: ">=3.0.0-beta.1,<4.0.0"
+  marqdo: ">=3.1.0-beta.1,<4.0.0"
 dependencies: {}
 YAML
 cat > "$WORK/project/physics/mechanics.mq.md" <<'MD'

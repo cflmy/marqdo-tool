@@ -1,3 +1,11 @@
+## 0.1.0-beta.4
+
+- Release lane now builds the tool binary, packages deterministic `tar.gz`
+  and `zip` archives through the single ecosystem release implementation
+  (marqdo#110), publishes `release-evidence.json`, and runs in Woodpecker
+  tag CI only. Archive payload is identical in both formats; the zip is a
+  packaging convenience, not a Windows build.
+
 # Changelog
 
 All notable changes to `marqdo-knowledge`. The project follows SemVer for the

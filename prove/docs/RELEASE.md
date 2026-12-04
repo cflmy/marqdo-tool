@@ -173,11 +173,11 @@ Filled in after the release push and CI run; see also
 | Tool bundle | `marqdo-prove-tool/` (2.7 MiB uncompressed: binary, manifest, pinned `lean/` sources; toolchain/Mathlib installed separately) |
 | Tool bundle archive | `marqdo-prove-v0.1.0-beta.1-x86_64-unknown-linux-gnu-tool.tar.gz` (929,877 bytes) |
 | Artifact archive SHA-256 | `faa46e93a26538608eb80e9157ee19b4610b456ba5d784eab43070352f88ea40` |
-| Woodpecker push pipeline | **#1 success** (61 s), commit `1a9f3a4c` — https://ci.cflmy.cn/repos/5/pipeline/1 |
-| Woodpecker tag pipeline | **#3 success** (86 s), tag `v0.1.0-beta.1` — https://ci.cflmy.cn/repos/5/pipeline/3 |
-| Woodpecker manual real-CLI contract lane | **#4 success** (69 s) — built `marqdo 3.0.0-rc.4` from source; 3 + 11 contract tests passed — https://ci.cflmy.cn/repos/5/pipeline/4 |
-| Woodpecker CI-evidence push pipeline | **#5 success** (31 s) — commit `44e202e9`; package lane prints the shipped binary digest — https://ci.cflmy.cn/repos/5/pipeline/5 |
-| Gitea prerelease | **created** (prerelease, tag `v0.1.0-beta.1`) — https://github.com/cflmy/marqdo-prove/releases/tag/v0.1.0-beta.1 |
+| Woodpecker push pipeline | **#1 success** (61 s), commit `1a9f3a4c` — https://github.com/cflmy/marqdo/actions |
+| Woodpecker tag pipeline | **#3 success** (86 s), tag `v0.1.0-beta.1` — https://github.com/cflmy/marqdo/actions |
+| Woodpecker manual real-CLI contract lane | **#4 success** (69 s) — built `marqdo 3.0.0-rc.4` from source; 3 + 11 contract tests passed — https://github.com/cflmy/marqdo/actions |
+| Woodpecker CI-evidence push pipeline | **#5 success** (31 s) — commit `44e202e9`; package lane prints the shipped binary digest — https://github.com/cflmy/marqdo/actions |
+| Gitea prerelease | **created** (prerelease, tag `v0.1.0-beta.1`) — https://github.com/cflmy/marqdo-tool/releases |
 
 The same archive and `SHA256SUMS` are rebuilt and printed by the CI `package`
 lane. CI reported
@@ -191,7 +191,7 @@ makes **no reproducible-build claim**; the follow-up commit prints
 difference is measurable instead of hidden.
 
 Full pipeline numbers, log excerpts and release objects:
-[`docs/evidence/ci-beta-1.md`](evidence/ci-beta-1.md).
+`docs/evidence/ci-beta-1.md`.
 
 ## 9. Security notes
 

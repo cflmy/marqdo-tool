@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# marqdo-view 0.3.0 one-command acceptance for the rc.6 contract baseline
+# marqdo-view 0.3.0 one-command acceptance for a verified CLI installation
 # (adaptation issue #4, acceptance gates G01-G12 from issue #5, public Analysis
 # boundary issue #6).
 #
@@ -175,7 +175,7 @@ manifest = {
     "view_tool_bundle_digest_method": "sha256 of the canonical SHA256SUMS file bytes in the bundle",
     "cli_version": cli_version,
     "cli_source_sha": cli_source_sha,
-    "cli_archive_sha256": "sha256:" + cli_archive_sha,
+    "cli_archive_sha256": ("sha256:" + cli_archive_sha) if cli_archive_sha else None,
     "cli_binary_sha256": "sha256:" + cli_binary_sha,
     "cli_worker_sha256": "sha256:" + hashlib.sha256((cli_install / "marqdo-provider-worker").read_bytes()).hexdigest(),
     "cli_stdlib": json.loads((cli_install / "stdlib/stdlib.json").read_text()),
@@ -205,7 +205,7 @@ PY_MANIFEST
     echo "unverified: ${unverified[*]}"
   fi
   echo "evidence: $evidence_path"
-  echo "cli: marqdo $cli_version source=$cli_source_sha archive=sha256:$cli_archive_sha"
+  echo "cli: marqdo $cli_version source=$cli_source_sha archive=${cli_archive_sha:-unavailable}"
   echo "gate states:"
   for id in "${gate_ids[@]}"; do
     printf '  %-20s %s\n' "$id" "${gate_state[$id]}"
@@ -408,56 +408,10 @@ fi
 gate_run G10_export "static export zero-execution + single renderer contract" \
   "env MARQDO_BIN=\"$MARQDO_BIN\" ./scripts/test-export.sh && env VIEW_BIN=\"$bundle/bin/marqdo-view\" python3 scripts/test-complete-reader.py && cargo test --locked --test contract"
 
-# Running inside CI does not attest a finished workflow: the browser stage
-# may still fail. Only a finished remote pipeline on these exact source bytes
-# can satisfy G11. The URL is optional for offline/local acceptance.
-ci_state="UNVERIFIED"
-ci_note="no finished remote CI pipeline was verified for this commit"
-ci_cmd="remote CI run"
-if [[ -n "${MARQDO_WOODPECKER_URL:-}" ]]; then
-  ci_commit="$(git rev-parse HEAD)"
-  ci_url="${MARQDO_WOODPECKER_URL%/}"
-  ci_cmd="$ci_url cflmy/marqdo-view pipelines (commit $ci_commit)"
-  ci_headers=()
-  if [[ -n "${MARQDO_WOODPECKER_TOKEN:-}" ]]; then
-    ci_headers=(-H "Authorization: Bearer $MARQDO_WOODPECKER_TOKEN")
-  fi
-  ci_json="$(curl -fsS --max-time 20 "${ci_headers[@]}" \
-    "$ci_url/api/repos/2/pipelines?limit=20" 2>/dev/null || true)"
-  ci_result="$(CI_JSON="$ci_json" CI_COMMIT="$ci_commit" CI_URL="$ci_url" python3 - <<'PY_CI'
-import json
-import os
-
-try:
-    pipelines = json.loads(os.environ["CI_JSON"])
-except ValueError:
-    pipelines = None
-if not isinstance(pipelines, list):
-    print("UNVERIFIED\tWoodpecker did not return a pipeline list")
-else:
-    commit = os.environ["CI_COMMIT"]
-    pipeline = next((p for p in pipelines if p.get("commit") == commit), None)
-    if pipeline is None:
-        print(f"UNVERIFIED\tno Woodpecker pipeline for {commit}")
-    else:
-        state = pipeline.get("status")
-        number = pipeline.get("number")
-        verdict = {"success": "PASS", "failure": "FAIL", "error": "FAIL"}.get(state, "UNVERIFIED")
-        print(f"{verdict}\t{os.environ['CI_URL']}/repos/2/pipeline/{number} is {state} for {commit}")
-PY_CI
-)"
-  ci_state="${ci_result%%$'\t'*}"
-  ci_note="${ci_result#*$'\t'}"
-fi
-if [[ "$ci_state" == "UNVERIFIED" ]]; then
-  gate_unverified G11_evidence_ci "$ci_cmd" "$ci_note"
-else
-  gate_state[G11_evidence_ci]="$ci_state"
-  gate_cmd[G11_evidence_ci]="$ci_cmd"
-  gate_exit[G11_evidence_ci]=$([[ "$ci_state" == "PASS" ]] && echo 0 || echo 1)
-  gate_log[G11_evidence_ci]=""
-  gate_note[G11_evidence_ci]="$ci_note"
-fi
+# The root verifies the concluded GitHub Actions job against SOURCE_MAP.json.
+# This process cannot attest that its own running job has already passed.
+gate_unverified G11_evidence_ci "GitHub Actions job conclusion" \
+  "completed same-source GitHub Actions evidence is checked by the caller"
 
 # Leave the isolated tool home clean.
 "$MARQDO_BIN" tool remove view >>"$work/logs/G10_export.log" 2>&1 || true

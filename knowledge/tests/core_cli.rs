@@ -23,7 +23,7 @@ fn write_project(root: &Path) {
     std::fs::create_dir_all(root.join("physics")).unwrap();
     std::fs::write(
         root.join("marqdo.yaml"),
-        "project:\n  name: demo\n  version: 0.1.0\n  marqdo: \">=3.0.0-beta.1,<4.0.0\"\ndependencies: {}\n",
+        "project:\n  name: demo\n  version: 0.1.0\n  marqdo: \">=3.1.0-beta.1,<4.0.0\"\ndependencies: {}\n",
     )
     .unwrap();
     std::fs::write(

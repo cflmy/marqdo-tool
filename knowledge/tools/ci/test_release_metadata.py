@@ -70,12 +70,14 @@ def main() -> int:
     if version not in readme:
         fail("README.md does not mention the current version")
 
-    for configuration in (".woodpecker/main.yml", ".github/workflows/ci.yml"):
-        text = (ROOT / configuration).read_text(encoding="utf-8")
-        if "tools/release/package.py" not in text:
-            fail(f"{configuration} does not use the deterministic packager")
-        if "tools/release/smoke.py" not in text:
-            fail(f"{configuration} does not run the archive smoke test")
+    ci = (ROOT / "scripts/ci.sh").read_text(encoding="utf-8")
+    wrappers = {
+        "scripts/package-release.sh": "tools/release/package.py",
+        "scripts/verify-release.sh": "tools/release/smoke.py",
+    }
+    for wrapper, entry in wrappers.items():
+        if wrapper not in ci or entry not in (ROOT / wrapper).read_text(encoding="utf-8"):
+            fail(f"the CI release lane must invoke {entry} through {wrapper}")
 
     ci_docs = (ROOT / "docs/ci.md").read_text(encoding="utf-8")
     if "NOT RUN" not in ci_docs:

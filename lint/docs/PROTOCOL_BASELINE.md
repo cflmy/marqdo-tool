@@ -20,7 +20,7 @@ Rust crate，也不读取核心私有文件。
 版本门槛是 SemVer 预发布范围 `>=3.0.0-rc.4,<4.0.0`。rc.4 之前的核心虽然也
 可能写 `schema_version: 3`，但字段集合不同，当前 Lint 明确拒绝这些旧制品。
 rc.4–rc.6 使用同一公开 Analysis 3 字段集合；当前候选是 rc.6，而 CI 镜像仍提供
-rc.5 二进制（迁移由 [marqdo-lint#11](https://github.com/cflmy/marqdo-lint/issues/11)
+rc.5 二进制（迁移由 [marqdo-lint#11](https://github.com/cflmy/marqdo-tool/issues)
 跟踪），版本门槛在镜像刷新前保持 rc.4 以兼容已验证输入。
 
 ## 唯一静态边界

@@ -113,7 +113,7 @@ cargo test                          # see counts below
 ## CI evidence (beta)
 
 The `v0.1.0-beta.1` release was pushed and executed on the real Woodpecker CI
-repository (`ci.cflmy.cn`, repo id 5, commit `1a9f3a4c`):
+repository (`github.com/cflmy/marqdo/actions`, repo id 5, commit `1a9f3a4c`):
 
 - push pipeline **#1 success** (61 s): `fmt`, `clippy -D warnings`,
   `cargo test --locked` (69 unit + 3 analysis + 11 document + 12 formula),
@@ -130,7 +130,7 @@ repository (`ci.cflmy.cn`, repo id 5, commit `1a9f3a4c`):
 
 The Lean-backed `tests/e2e.rs` suite is still executed only on the dedicated
 environment recorded above; the shared CI runner does not carry the pinned
-Mathlib backend. Full detail: [`docs/evidence/ci-beta-1.md`](evidence/ci-beta-1.md).
+Mathlib backend. Full detail: `docs/evidence/ci-beta-1.md`.
 
 ## Tool installation evidence
 

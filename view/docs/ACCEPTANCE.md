@@ -22,7 +22,7 @@
 | 证据路径 | `docs/evidence/<CLI-SOURCE-SHA>/manifest.json` |
 
 manifest schema：`marqdo.view.acceptance`，`schema_version: 1`。结构见
-[`docs/evidence/README.md`](evidence/README.md)。生成命令：
+`docs/evidence/README.md`。生成命令：
 
 ```bash
 export MARQDO_BIN=/abs/unpacked/marqdo-3.0.0-rc.6-x86_64-unknown-linux-gnu/marqdo
@@ -112,7 +112,7 @@ RC.6 候选须重新执行 G01–G12。任一 P0 门禁为 `FAIL` 或 `UNVERIFIE
 
 ```bash
 export MARQDO_BIN=/abs/unpacked/marqdo-3.0.0-rc.6-x86_64-unknown-linux-gnu/marqdo
-export MARQDO_WOODPECKER_URL=https://ci.cflmy.cn  # 核验本次 View SHA 已结束的远端 CI
+export MARQDO_WOODPECKER_URL=https://github.com/cflmy/marqdo/actions  # 核验本次 View SHA 已结束的远端 CI
 sha256sum "$MARQDO_BIN"                       # 4f12e6b8a2edb327c0d9ab6165f74e8e88a01b05350527e3aade6f52d4f7a06c
 scripts/frozen-beta.sh verify "$MARQDO_BIN"
 scripts/check-no-legacy.sh

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/cflmy/marqdo-view/raw/branch/master/docs/schema/export-overlay-v1.schema.json",
+  "$id": "https://github.com/cflmy/marqdo-tool/blob/main/raw/branch/master/docs/schema/export-overlay-v1.schema.json",
   "title": "View internal renderer result projection v1",
   "type": "object",
   "properties": {
