@@ -73,7 +73,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: cflmy/marqdo
-          ref: 0bd4489533b166fbed1c9fca889588bcb8ecc38d
+          ref: f26b7530a43cc2cf8019be7339327fd8c52097c1
           path: .contract
           persist-credentials: false
       - name: Verify public source map
@@ -205,7 +205,7 @@ jobs:
     if: inputs.publish
     permissions:
       contents: write
-    uses: cflmy/marqdo/.github/workflows/release.yml@0bd4489533b166fbed1c9fca889588bcb8ecc38d
+    uses: cflmy/marqdo/.github/workflows/release.yml@f26b7530a43cc2cf8019be7339327fd8c52097c1
     with:
       tag: ${{ needs.validate.outputs.tag }}
       version: ${{ inputs.version }}
