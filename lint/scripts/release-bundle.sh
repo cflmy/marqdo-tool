@@ -1,0 +1,17 @@
+#!/bin/sh
+# Build this Tool's release bundle and archive it as deterministic tar.gz + zip
+# through the single ecosystem release implementation (marqdo#110).
+set -eu
+KIT=${1:?usage: scripts/release-bundle.sh KIT_DIRECTORY}
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' "$ROOT/Cargo.toml" | head -1)
+test -n "$VERSION"
+OUT="$ROOT/dist/release"
+rm -rf "$OUT"
+mkdir -p "$OUT"
+"$ROOT/scripts/package-tool.sh" >/dev/null
+BUNDLE="$ROOT/.cache/tool-bundle"
+python3 "$KIT/release.py" archive-dir \
+  --input "$BUNDLE" \
+  --name "marqdo-lint-$VERSION-x86_64-unknown-linux-gnu" \
+  --output-dir "$OUT"

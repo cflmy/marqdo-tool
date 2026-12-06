@@ -162,17 +162,29 @@ pub fn run_bounded_with_hook(
         if let Some(flag) = cancel.as_deref() {
             if flag.load(Ordering::SeqCst) && cancel_sent.is_none() {
                 cancel_sent = Some(Instant::now());
-                signal_group(child.id(), libc::SIGTERM);
+                signal_group(child.id(), term_signal());
+                #[cfg(not(unix))]
+                {
+                    let _ = child.kill();
+                }
             }
         }
         if let Some(since) = cancel_sent {
             if since.elapsed() >= CANCEL_GRACE {
-                signal_group(child.id(), libc::SIGKILL);
+                signal_group(child.id(), kill_signal());
+                #[cfg(not(unix))]
+                {
+                    let _ = child.kill();
+                }
                 cancelled = true;
             }
         }
         if Instant::now() >= deadline {
-            signal_group(child.id(), libc::SIGKILL);
+            signal_group(child.id(), kill_signal());
+            #[cfg(not(unix))]
+            {
+                let _ = child.kill();
+            }
             timed_out = true;
         }
         if cancelled || timed_out {
@@ -224,6 +236,17 @@ fn terminate_group(child: &mut Child) {
     signal_group(child.id(), kill_signal());
     let _ = child.kill();
     let _ = child.wait();
+}
+
+fn term_signal() -> i32 {
+    #[cfg(unix)]
+    {
+        libc::SIGTERM
+    }
+    #[cfg(not(unix))]
+    {
+        15
+    }
 }
 
 fn kill_signal() -> i32 {

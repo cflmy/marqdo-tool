@@ -92,7 +92,11 @@ Observed results (wall clock, warm filesystem, debug build of Prove):
 | `marqdo tool install tool-bundle/tool.json` then `marqdo prove --version` and `marqdo prove check examples/algebra.mq.md --json` | installed tool dispatches through the real CLI Tool Protocol (`api_revision 1`), version `marqdo-prove 0.1.0`, target `verified` (cache hit, ~10 s) |
 
 Run as `cargo test --test e2e -- --ignored --test-threads=1` (requires
-`MARQDO_BIN` and the fixed backend): **11 passed, 0 failed; 271.39 s before the beta version bump and 298.70 s after it (cache identity includes the tool version, so the beta run re-proved everything).**
+`MARQDO_BIN` and the fixed backend): **11 passed, 0 failed; 271.39 s before the beta
+version bump, 298.70 s after it, and 300.41 s on 2026-12-02 against a freshly
+provisioned Lean v4.36.0 + Mathlib `fc4f59e` backend (cache 9117 files, ~7 GiB);
+the cache identity includes the tool version, so each version run re-proves
+everything.** Evidence: `docs/evidence/2026-12-02-lean-e2e-real-backend.md`.
 
 ## Executed test suite
 
@@ -128,9 +132,10 @@ repository (`github.com/cflmy/marqdo/actions`, repo id 5, commit `1a9f3a4c`):
 - Gitea prerelease created for the tag; Woodpecker repository activated through
   the API; CI secret injected as a repository secret (never in git).
 
-The Lean-backed `tests/e2e.rs` suite is still executed only on the dedicated
+The Lean-backed `tests/e2e.rs` suite is still executed only on a dedicated
 environment recorded above; the shared CI runner does not carry the pinned
-Mathlib backend. Full detail: `docs/evidence/ci-beta-1.md`.
+Mathlib backend (the 2026-12-02 run used a locally provisioned 7 GiB Mathlib
+cache on this host). Full detail: `docs/evidence/ci-beta-1.md`.
 
 ## Tool installation evidence
 

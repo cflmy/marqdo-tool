@@ -708,6 +708,7 @@ mod tests {
         let snapshot = discover(&scope_for(root, &[])).unwrap();
         let paths: Vec<_> = snapshot.files.iter().map(|f| f.rel_path.as_str()).collect();
         assert_eq!(paths, vec!["real.md"]);
+        #[cfg(unix)]
         assert!(snapshot
             .diagnostics
             .iter()

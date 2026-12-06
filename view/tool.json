@@ -2,7 +2,7 @@
   "schema": "marqdo.cli-tool",
   "schema_version": 1,
   "name": "marqdo-view",
-  "version": "0.3.1",
+  "version": "3.1.0-beta.1",
   "command": "view",
   "entrypoint": "bin/marqdo-view",
   "requires": {

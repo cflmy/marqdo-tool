@@ -1,3 +1,7 @@
+## 3.1.0-beta.1
+
+- Release Knowledge on the Marqdo 3.1.0-beta.1 distribution line.
+
 ## 0.1.0-beta.4
 
 - Release lane now builds the tool binary, packages deterministic `tar.gz`

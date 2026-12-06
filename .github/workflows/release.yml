@@ -73,7 +73,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: cflmy/marqdo
-          ref: 0bd4489533b166fbed1c9fca889588bcb8ecc38d
+          ref: 5db2a62d1c9baf4cfea36496ce32b455d419ab9a
           path: .contract
           persist-credentials: false
       - name: Verify public source map
@@ -195,20 +195,80 @@ jobs:
       - name: Upload candidate assets
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: marqdo-tool-assets
+          name: marqdo-tool-linux-assets
+          path: ${{ env.MARQDO_CI_OUT }}
+          if-no-files-found: error
+          retention-days: 7
+
+  build_platforms:
+    needs: validate
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-2022
+            target: x86_64-pc-windows-msvc
+          - platform: macos-15
+            target: aarch64-apple-darwin
+    runs-on: ${{ matrix.platform }}
+    timeout-minutes: 120
+    env:
+      MARQDO_CI_OUT: ${{ github.workspace }}/ci-out
+    steps:
+      - name: Checkout candidate source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Checkout the governed contract
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: cflmy/marqdo
+          ref: 5db2a62d1c9baf4cfea36496ce32b455d419ab9a
+          path: .contract
+          persist-credentials: false
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+      - name: Verify public source map
+        shell: bash
+        run: |
+          set -euo pipefail
+          PY=python3
+          if ! command -v python3 >/dev/null 2>&1 || ! python3 --version >/dev/null 2>&1; then PY=python; fi
+          "$PY" .contract/scripts/public/verify-source-map.py --repo-dir .
+      - name: Build, test, package, and cold-install-smoke tool
+        shell: bash
+        env:
+          COMPONENT: ${{ inputs.component }}
+          VERSION: ${{ inputs.version }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          PY=python3
+          if ! command -v python3 >/dev/null 2>&1 || ! python3 --version >/dev/null 2>&1; then PY=python; fi
+          "$PY" .contract/scripts/public/package-tool-platform.py \
+            --component "$COMPONENT" \
+            --version "$VERSION" \
+            --target "$TARGET" \
+            --workspace "$GITHUB_WORKSPACE" \
+            --out-dir "$MARQDO_CI_OUT" \
+            --runtimes .contract/scripts/public/approved-runtimes.json
+      - name: Upload platform candidate assets
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: marqdo-tool-${{ matrix.target }}-assets
           path: ${{ env.MARQDO_CI_OUT }}
           if-no-files-found: error
           retention-days: 7
 
   publish:
-    needs: [validate, build]
+    needs: [validate, build, build_platforms]
     if: inputs.publish
     permissions:
       contents: write
-    uses: cflmy/marqdo/.github/workflows/release.yml@0bd4489533b166fbed1c9fca889588bcb8ecc38d
+    uses: cflmy/marqdo/.github/workflows/release.yml@5db2a62d1c9baf4cfea36496ce32b455d419ab9a
     with:
       tag: ${{ needs.validate.outputs.tag }}
       version: ${{ inputs.version }}
       component: ${{ inputs.component }}
-      artifact_pattern: marqdo-tool-assets
+      artifact_pattern: marqdo-tool-*-assets
       prerelease: true
