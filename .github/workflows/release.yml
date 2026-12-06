@@ -65,6 +65,9 @@ jobs:
     env:
       MARQDO_CI_OUT: ${{ github.workspace }}/ci-out
     steps:
+      - name: Preserve LF line endings on Windows checkout
+        shell: bash
+        run: git config --global core.autocrlf false
       - name: Checkout candidate source
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -73,7 +76,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: cflmy/marqdo
-          ref: 5db2a62d1c9baf4cfea36496ce32b455d419ab9a
+          ref: e884382372e02bc117f743f796f7dfb0f1ed0cd6
           path: .contract
           persist-credentials: false
       - name: Verify public source map
@@ -215,6 +218,9 @@ jobs:
     env:
       MARQDO_CI_OUT: ${{ github.workspace }}/ci-out
     steps:
+      - name: Preserve LF line endings on Windows checkout
+        shell: bash
+        run: git config --global core.autocrlf false
       - name: Checkout candidate source
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -223,7 +229,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: cflmy/marqdo
-          ref: 5db2a62d1c9baf4cfea36496ce32b455d419ab9a
+          ref: e884382372e02bc117f743f796f7dfb0f1ed0cd6
           path: .contract
           persist-credentials: false
       - name: Set up Rust toolchain
@@ -265,7 +271,7 @@ jobs:
     if: inputs.publish
     permissions:
       contents: write
-    uses: cflmy/marqdo/.github/workflows/release.yml@5db2a62d1c9baf4cfea36496ce32b455d419ab9a
+    uses: cflmy/marqdo/.github/workflows/release.yml@e884382372e02bc117f743f796f7dfb0f1ed0cd6
     with:
       tag: ${{ needs.validate.outputs.tag }}
       version: ${{ inputs.version }}
