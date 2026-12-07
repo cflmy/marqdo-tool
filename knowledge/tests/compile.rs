@@ -196,3 +196,117 @@ fn mixed_project_uses_real_analysis_when_available() {
     let check = compiler::check(&check_args(&root), Some(&core)).unwrap();
     assert_eq!(check.exit_code, 0, "{}", check.stderr);
 }
+
+#[test]
+fn compile_persists_external_url_edges_and_preserves_out_of_scope_control() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("project");
+    std::fs::create_dir_all(&root).unwrap();
+    std::fs::write(
+        root.join("policy.md"),
+        "# 采购政策\n\n\
+         参考外部标准 [ISO 9001](https://example.invalid/iso9001)、\
+         [内网文档](http://example.invalid/spec) 与 [联系邮箱](mailto:ops@example.invalid)。\n\
+         同时记录越界链接 [secret](../secret.md)。\n",
+    )
+    .unwrap();
+
+    let output = compiler::compile(&compile_args(&root), None).unwrap();
+    assert_eq!(output.exit_code, 0, "{}", output.stderr);
+    let value = envelope(&output);
+    assert_eq!(value["success"], true);
+    assert_eq!(value["payload"]["documents"], 1);
+
+    let db_path = root.join(".marqdo/knowledge.sqlite");
+    let store = ReadStore::open(&db_path).unwrap();
+    let conn = rusqlite::Connection::open(&db_path).unwrap();
+    let external_edges: i64 = conn
+        .query_row(
+            "SELECT count(*) FROM edges WHERE state = 'external' AND target_id IS NOT NULL",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(external_edges, 3, "three external URL references persisted");
+    let out_of_scope_edges: i64 = conn
+        .query_row(
+            "SELECT count(*) FROM edges WHERE state = 'out_of_scope' AND target_id IS NULL",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(out_of_scope_edges, 1, "out-of-scope edge keeps NULL target");
+    drop(conn);
+    drop(store);
+
+    // Check reports only the out-of-scope warning and succeeds on the external URLs.
+    let check = compiler::check(&check_args(&root), None).unwrap();
+    let check_env = envelope(&check);
+    let codes: Vec<&str> = check_env["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|d| d["code"].as_str())
+        .collect();
+    assert!(codes.contains(&"knowledge.reference_out_of_scope"));
+}
+
+#[test]
+fn incremental_compile_upgrades_legacy_edges_check_constraint_for_external_links() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("project");
+    std::fs::create_dir_all(&root).unwrap();
+    std::fs::write(root.join("note.md"), "# 初始文档\n\n暂无外链。\n").unwrap();
+
+    let first = compiler::compile(&compile_args(&root), None).unwrap();
+    assert_eq!(first.exit_code, 0, "{}", first.stderr);
+
+    // Simulate a legacy database produced before #26 whose `edges` DDL had
+    // `CHECK ((target_id IS NOT NULL) = (state = 'resolved'))`.
+    let db_path = root.join(".marqdo/knowledge.sqlite");
+    {
+        let conn = rusqlite::Connection::open(&db_path).unwrap();
+        conn.execute_batch(
+            "PRAGMA foreign_keys = OFF;
+             ALTER TABLE edges RENAME TO edges_new;
+             CREATE TABLE edges (
+                 id           INTEGER PRIMARY KEY,
+                 source_id    INTEGER NOT NULL REFERENCES nodes(id) ON DELETE CASCADE,
+                 target_id    INTEGER REFERENCES nodes(id) ON DELETE CASCADE,
+                 kind         TEXT    NOT NULL CHECK (kind IN ('contains', 'references', 'imports', 'calls')),
+                 origin       TEXT    NOT NULL CHECK (origin IN ('document', 'analysis')),
+                 raw_target   TEXT    NOT NULL,
+                 span_start   INTEGER,
+                 span_end     INTEGER,
+                 doc_id       INTEGER REFERENCES documents(id) ON DELETE CASCADE,
+                 state        TEXT    NOT NULL CHECK (state IN (
+                                 'resolved', 'not_loaded', 'missing', 'ambiguous',
+                                 'external', 'out_of_scope', 'invalid', 'dynamic',
+                                 'unresolved')),
+                 context_id   TEXT,
+                 CHECK ((span_start IS NULL) = (span_end IS NULL)),
+                 CHECK (span_start IS NULL OR (span_start >= 0 AND span_end >= span_start)),
+                 CHECK ((target_id IS NOT NULL) = (state = 'resolved'))
+             );
+             INSERT INTO edges SELECT * FROM edges_new;
+             DROP TABLE edges_new;
+             CREATE INDEX edges_source ON edges(source_id, kind);
+             CREATE INDEX edges_target ON edges(target_id, kind);
+             CREATE INDEX edges_doc ON edges(doc_id);
+             CREATE INDEX edges_kind ON edges(kind);
+             PRAGMA foreign_keys = ON;",
+        )
+        .unwrap();
+    }
+
+    // Add an external link and run non-rebuild compile: must transparently rebuild and succeed.
+    std::fs::write(
+        root.join("note.md"),
+        "# 初始文档\n\n新增外链 [Spec](https://example.invalid/spec)。\n",
+    )
+    .unwrap();
+    let second = compiler::compile(&compile_args(&root), None).unwrap();
+    assert_eq!(second.exit_code, 0, "{}", second.stderr);
+    let value = envelope(&second);
+    assert_eq!(value["payload"]["mode"], "rebuild");
+}

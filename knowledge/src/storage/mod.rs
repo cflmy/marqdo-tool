@@ -237,13 +237,20 @@ pub fn publish(request: PublishRequest<'_>) -> Result<PublishStats, KnowledgeErr
     set_owner_only_directory(parent);
 
     let exists = database_path.exists();
-    let rebuild = request.rebuild || !exists;
+    let mut rebuild = request.rebuild || !exists;
     if rebuild {
         ensure_replaceable(&database_path)?;
     } else {
-        // Validate before rewriting.
+        // Validate before rewriting; upgrade legacy `edges` DDL atomically if
+        // it predates external-edge target support (marqdo-tool-knowledge#26).
         let conn = open_read_only(&database_path)?;
+        if !edges_table_supports_external(&conn)? {
+            rebuild = true;
+        }
         drop(conn);
+        if rebuild {
+            ensure_replaceable(&database_path)?;
+        }
     }
 
     let mut stats = if rebuild {
@@ -258,6 +265,17 @@ pub fn publish(request: PublishRequest<'_>) -> Result<PublishStats, KnowledgeErr
     };
     stats.rebuild_generation = request.meta.rebuild_generation;
     Ok(stats)
+}
+
+fn edges_table_supports_external(conn: &Connection) -> Result<bool, KnowledgeError> {
+    let ddl: String = conn
+        .query_row(
+            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'edges'",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(|error| KnowledgeError::environment(code::DATABASE_CORRUPT, error.to_string()))?;
+    Ok(ddl.contains("state IN ('resolved', 'external')"))
 }
 
 fn publish_rebuild(request: &PublishRequest<'_>) -> Result<PublishStats, KnowledgeError> {

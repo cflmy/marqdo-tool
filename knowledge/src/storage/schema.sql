@@ -106,7 +106,7 @@ CREATE TABLE edges (
     context_id   TEXT,
     CHECK ((span_start IS NULL) = (span_end IS NULL)),
     CHECK (span_start IS NULL OR (span_start >= 0 AND span_end >= span_start)),
-    CHECK ((target_id IS NOT NULL) = (state = 'resolved'))
+    CHECK ((target_id IS NOT NULL) = (state IN ('resolved', 'external')))
 );
 
 CREATE INDEX edges_source ON edges(source_id, kind);

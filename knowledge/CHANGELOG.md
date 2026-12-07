@@ -1,3 +1,8 @@
+## 3.1.0-beta.2
+
+- Fix `edges` SQLite `CHECK` constraint so external URL links (`https://`, `http://`, `mailto:`, etc.) persist inert `external` nodes and `state = 'external'` edges during `compile` instead of failing with `knowledge.database_corrupt` (#26).
+- Transparently upgrade legacy `.marqdo/knowledge.sqlite` files whose `edges` DDL predates external-edge support via atomic staged rebuild on incremental `compile`.
+
 ## 3.1.0-beta.1
 
 - Release Knowledge on the Marqdo 3.1.0-beta.1 distribution line.
