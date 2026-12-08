@@ -13,7 +13,7 @@ there is never a second active contract.
   "schema": "marqdo.cli-tool",
   "schema_version": 1,
   "name": "marqdo-knowledge",
-  "version": "3.1.0-beta.2",
+  "version": "3.1.0-beta.3",
   "command": "knowledge",
   "entrypoint": "bin/marqdo-knowledge",
   "requires": {"api_revision": 1, "analysis": 3}
@@ -46,6 +46,16 @@ marqdo knowledge query QUERY [--root ROOT] [--exact] [--kind KIND] [--limit N]
 
 Database location is always `<ROOT>/.marqdo/knowledge.sqlite`. Parent directories
 are never searched for a database. `query` never compiles implicitly.
+
+`compile` records its explicit scope (`--exclude` globs and the optional single
+file) in the build row. `check` and `query` rediscover and verify freshness with
+that recorded scope instead of scanning the whole directory, so an excluded
+subtree stays excluded for discovery, rebuild and snapshot verification (see
+§5.1). A malformed recorded scope or a requested root file that differs from the
+compiled single-file scope fails closed with `knowledge.scope_mismatch` or
+`knowledge.database_corrupt`. When no database exists yet, `check` validates the
+root as given because no scope has been recorded; the first `compile` fixes the
+scope that later checks and queries follow.
 
 ### 2.1 Exit codes
 
@@ -159,6 +169,10 @@ their absence as an error (older databases predate them).
   structured candidate address. Neither is a second knowledge body: the
   authoritative text is always the source file, read through the CLI's public
   capability.
+* `payload.scope` echoes the root-relative compile scope the answer describes
+  (`single_file`, `excludes`). It never contains machine absolute paths. When a
+  stale snapshot is served explicitly, the result and every hit identify the
+  stored snapshot digest (the bytes actually read), never the newer sources.
 * `related[].relation` keeps the public vocabulary (`contains`, `references`,
   `imports`, `calls`). A Markdown link is a `references` relation and is never
   rewritten into an import or execution dependency.
@@ -266,7 +280,50 @@ rejected with a rebuild instruction; nothing is migrated or overwritten. A
 `knowledge.database_stale` unless `--snapshot` is supplied, in which case the
 result states `current: false` and the snapshot digest.
 
-## 5.1 Known limitations
+## 5.1 Scope, history ranges and snapshot verification
+
+The explicit compile scope is the verification scope. `check` and `query`
+reconstruct it from the stored build metadata (`single_file` and `excludes`),
+discover the same source set and compare it with the stored input manifest. A
+different `compile --exclude` selection changes the range: the next compile
+replaces the projection and reports `knowledge.scope_changed`; scopes are never
+merged. A rebuild keeps the recorded scope, and a changed compile scope is never
+silently reinterpreted as the old one.
+
+Execution history or experience records are kept out of ordinary retrieval by
+using that existing mechanism; no new metadata syntax, keyword or parser is
+introduced:
+
+1. Ordinary knowledge: `marqdo knowledge compile <project> --exclude
+   'history/**'`. Ordinary `check <project>` and `query ... --root <project>`
+   stay on the recorded scope.
+2. History/experience: compile the explicit history root, for example
+   `marqdo knowledge compile <project>/history`, and query it with
+   `--root <project>/history`. A nested root inside a Marqdo project is mapped
+   from the CLI's project-root-relative Analysis paths onto the selected root;
+   modules outside the selected root are not indexed.
+
+The two databases are independent: history never contributes hits, graph edges,
+slices or embeddings to the ordinary scope, and the ordinary scope never makes a
+history source current or stale. History is a caller-selected range, not a
+document attribute, so `location.nature` stays `unspecified` unless an existing
+public input declares a nature; consumers must not infer "history" from a title,
+path or scope. A history hit carries the same exact identity contract as any
+other hit (`id`, root-relative `source.path`, digest, span/unit identity,
+evidence status). Lazy top-level `@knowledge`/`@exec` records have a reading
+location but no callable identity; functions verified by Analysis keep their
+static upstream identity for the consumer to re-verify and re-authorize. Index
+freshness (`evidence.status`) is not execution evidence validity and grants no
+permission.
+
+After a history source is modified, deleted or otherwise invalidated, its
+snapshot becomes stale: `query` refuses it unless `--snapshot` is explicit, and
+then reports `current: false` with `evidence.status: "stale"`. An explicit
+rebuild makes the new source current. Knowledge only compiles and queries: it
+never executes history, follows its links, performs network I/O or recursively
+triggers tools.
+
+## 5.2 Known limitations
 
 * OKF bundle-root absolute links are only resolved by `check --okf`; compiled
   Native knowledge reports them `out_of_scope`.

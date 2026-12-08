@@ -70,6 +70,11 @@ Rules:
 * Every input (document, manifest, lock, referenced local asset) is recorded in
   `inputs` with its digest, so freshness and incremental invalidation compare
   content, never mtime.
+* `compile` records the explicit scope (`single_file`, `excludes`) in the build
+  row. `check` and `query` reconstruct that scope before discovery so
+  verification follows the compiled range; they never widen it to the whole
+  directory. A selected subdirectory (for example a nested `history/` range) is
+  a normal explicit root and gets its own database.
 * Paths are validated segment by segment: no absolute path, drive/UNC prefix,
   backslash, empty/`.`/`..` segment, NUL, or escape from the root. Link
   fragments are percent-decoded exactly once.
@@ -87,7 +92,10 @@ front-matter metadata and extractable block text. `@exec` text in a plain
 
 ### 5.2 `.mq.md`
 
-Never re-parsed for program semantics. The tool invokes the core CLI once per
+Never re-parsed for program semantics. The core CLI reports module paths
+relative to the Marqdo project root; when the knowledge root is a selected
+subdirectory of that project, the adapter maps those paths onto the selected
+root and leaves out-of-root modules unindexed (they are not re-bound). The tool invokes the core CLI once per
 entry candidate:
 
 ```text
@@ -167,6 +175,10 @@ database loses nothing.
 
 ## 9. Query pipeline
 
+0. Open the database, reconstruct the recorded compile scope, discover that
+   exact source set and verify freshness. A stale snapshot is refused unless
+   `--snapshot` is explicit, in which case the stored snapshot digest is the
+   identity reported.
 1. Exact canonical address lookup (never fuzzy, never guesses).
 2. Lexical channel: FTS5 with CJK bigram pre-segmentation and weighted fields.
 3. Fuzzy channel: normalised 2/3-gram inverted index plus bounded edit

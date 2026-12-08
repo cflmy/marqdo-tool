@@ -30,13 +30,17 @@ const SNIPPET_BUDGET: usize = 700;
 /// Execute one query against `.marqdo/knowledge.sqlite` under the requested
 /// root. Does not compile implicitly.
 pub fn run_query(args: &QueryArgs, _marqdo_bin: Option<&Path>) -> Result<Output, KnowledgeError> {
-    let scope = discovery::resolve_scope(&args.root, &[])?;
-    let snapshot = discovery::discover(&scope)?;
-    let store = ReadStore::open(&scope.database_path())?;
+    // Freshness is verified against the scope recorded by the last compile.
+    // Discovery, exclusion and snapshot verification therefore stay on the
+    // same range: an excluded history subtree is neither re-read nor reported
+    // stale for the normal projection.
+    let requested = discovery::resolve_scope(&args.root, &[])?;
+    let store = ReadStore::open(&requested.database_path())?;
     let meta = store.build_meta()?;
+    let scope = discovery::resolve_recorded_scope(&args.root, &meta.scope)?;
+    let mut snapshot = discovery::discover(&scope)?;
     // Reproduce the stored referenced-asset inputs so freshness compares the
     // same input set that the build recorded.
-    let mut snapshot = snapshot;
     populate_assets(&scope, &mut snapshot, &store)?;
     let currentness = store.currentness(&snapshot)?;
     let mut diagnostics = DiagnosticSet::new();
@@ -69,8 +73,11 @@ pub fn run_query(args: &QueryArgs, _marqdo_bin: Option<&Path>) -> Result<Output,
             .collect(),
         sources: HashMap::new(),
         diagnostics,
-        snapshot_digest: snapshot.snapshot_digest(),
+        // When a stale snapshot is served explicitly, identify the stored
+        // snapshot (the bytes actually read), not the newer sources on disk.
+        snapshot_digest: currentness.stored_snapshot_digest.clone(),
         current: currentness.current,
+        scope: scope.describe(),
     };
     let result = if let Some(slice_kind) = args.slice {
         engine.build_slice_result(args, slice_kind)?
@@ -234,6 +241,8 @@ struct Engine<'a> {
     diagnostics: DiagnosticSet,
     snapshot_digest: String,
     current: bool,
+    /// The recorded build scope this answer describes (root-relative only).
+    scope: serde_json::Value,
 }
 
 impl<'a> Engine<'a> {
@@ -744,6 +753,7 @@ impl<'a> Engine<'a> {
             "limit": Self::effective_limit(args),
             "depth": Self::effective_depth(args),
             "snapshot": args.snapshot,
+            "scope": self.scope.clone(),
         });
         if let Some(slice) = &result.slice {
             payload

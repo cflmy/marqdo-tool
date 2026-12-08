@@ -494,8 +494,18 @@ pub fn analyze_core(root: &std::path::Path, entries: &[String], core: &CoreCli) 
             });
         }
 
+        // The core CLI reports paths relative to the Marqdo project root. The
+        // selected knowledge root may be a subdirectory of that project (for
+        // example an explicitly selected `history/` range), so project-relative
+        // paths are mapped onto the selected root here; modules outside the
+        // selected root stay unindexed instead of being re-bound.
+        let project_prefix = project_path_prefix(&artifact, entry);
         for module in &artifact.modules {
-            match module_to_facts(&artifact, module, &context) {
+            let Some(module_path) = module_path_under_root(&module.relative_path, &project_prefix)
+            else {
+                continue;
+            };
+            match module_to_facts(&artifact, module, &context, &module_path) {
                 Ok(facts) => merge_module(
                     &mut modules,
                     &mut diagnostics,
@@ -1755,12 +1765,54 @@ fn validate_callee(value: &serde_json::Value, source: &[u8], depth: usize) -> Re
 // Conversion into DocumentFacts
 // ---------------------------------------------------------------------------
 
+/// Project-root-relative prefix that maps the core CLI's module paths onto the
+/// selected knowledge root.
+///
+/// An empty string means the selected root is the project root. A non-empty
+/// value means the selected root is an explicitly selected subdirectory (for
+/// example `history`). `None` means the entry could not be located in the
+/// artifact; callers then keep the project-relative paths and the compiler
+/// reports the uncovered document instead of guessing a binding.
+fn project_path_prefix(artifact: &Artifact, entry_rel: &str) -> Option<String> {
+    if artifact
+        .modules
+        .iter()
+        .any(|module| module.relative_path == entry_rel)
+    {
+        return Some(String::new());
+    }
+    let entry_module = artifact
+        .modules
+        .iter()
+        .find(|module| module.id == artifact.project.entry_module_id)?;
+    let suffix = format!("/{entry_rel}");
+    entry_module
+        .relative_path
+        .strip_suffix(&suffix)
+        .map(str::to_string)
+}
+
+/// Strip the project prefix from one module path. `None` means the module is
+/// outside the selected knowledge root and must not be indexed.
+fn module_path_under_root(module_path: &str, project_prefix: &Option<String>) -> Option<String> {
+    match project_prefix.as_deref() {
+        // The root is the project root (or the artifact shape was not
+        // recognised): keep the reported path unchanged.
+        None | Some("") => Some(module_path.to_string()),
+        Some(prefix) => module_path
+            .strip_prefix(prefix)
+            .and_then(|rest| rest.strip_prefix('/'))
+            .map(str::to_string),
+    }
+}
+
 fn module_to_facts(
     artifact: &Artifact,
     module: &Module,
     context: &ProjectContext,
+    rel_path: &str,
 ) -> Result<DocumentFacts, DiagnosticSet> {
-    let path = module.relative_path.clone();
+    let path = rel_path.to_string();
     let mut problems = DiagnosticSet::new();
     let unit_index: HashMap<&str, usize> = module
         .units
@@ -1952,7 +2004,7 @@ fn module_to_facts(
     let blocks = markdown::searchable_blocks(&module.document, &units);
     let front_matter = markdown::front_matter_fact(&module.document, &mut diagnostics, &path);
     let okf = super::okf::analyze(&path, front_matter.as_ref(), &mut diagnostics);
-    let document_title = document_title(&units, &module.relative_path);
+    let document_title = document_title(&units, &path);
 
     let stdlib_digest = artifact
         .project
@@ -1977,7 +2029,7 @@ fn module_to_facts(
     let mut all = problems;
     all.merge(diagnostics);
     Ok(DocumentFacts {
-        rel_path: module.relative_path.clone(),
+        rel_path: path.clone(),
         format: super::DocumentFormat::Marqdo,
         source_digest: sha256_prefixed(module.source.as_bytes()),
         document_title,
@@ -2029,6 +2081,7 @@ mod tests {
     use super::*;
 
     const FIXTURE: &str = include_str!("../../tests/fixtures/analysis/mechanics.json");
+    const LAZY_FIXTURE: &str = include_str!("../../tests/fixtures/analysis/lazy-log.json");
 
     fn valid() -> Artifact {
         parse_and_validate(FIXTURE.as_bytes()).expect("committed Analysis fixture must validate")
@@ -2062,10 +2115,82 @@ mod tests {
     }
 
     #[test]
+    fn nested_root_project_paths_are_mapped_onto_the_selected_root() {
+        let mut value: serde_json::Value = serde_json::from_str(FIXTURE).unwrap();
+        let module_id = "root:demo@0.1.0::history/physics/mechanics.mq.md";
+        value["modules"][0]["relative_path"] = serde_json::json!("history/physics/mechanics.mq.md");
+        value["modules"][0]["id"] = serde_json::json!(module_id);
+        value["project"]["entry_module_id"] = serde_json::json!(module_id);
+        let artifact: Artifact = serde_json::from_value(value).unwrap();
+
+        // Root == project root: the reported path is already root-relative.
+        assert_eq!(
+            project_path_prefix(&artifact, "history/physics/mechanics.mq.md"),
+            Some(String::new())
+        );
+        // Root == explicitly selected `history/` subdirectory of the project.
+        let prefix = project_path_prefix(&artifact, "physics/mechanics.mq.md").unwrap();
+        assert_eq!(prefix, "history");
+        assert_eq!(
+            module_path_under_root("history/physics/mechanics.mq.md", &Some(prefix)).as_deref(),
+            Some("physics/mechanics.mq.md")
+        );
+        // A project module outside the selected root is never re-bound.
+        assert_eq!(
+            module_path_under_root("normal/other.mq.md", &Some("history".to_string())),
+            None
+        );
+    }
+
+    #[test]
+    fn committed_lazy_log_fixture_has_no_function_identity() {
+        // A history/experience record uses adjacent top-level `# @knowledge`
+        // and `# @exec` sections with lazy prose. The real Analysis artifact
+        // proves the `@exec` heading is only a reading location, never a
+        // callable; the external Markdown link stays an inert state.
+        let artifact = parse_and_validate(LAZY_FIXTURE.as_bytes())
+            .expect("committed lazy-log fixture must validate");
+        assert_eq!(artifact.modules.len(), 1);
+        let context = ProjectContext::from_artifact(&artifact, "sha256:test");
+        let facts = module_to_facts(
+            &artifact,
+            &artifact.modules[0],
+            &context,
+            &artifact.modules[0].relative_path,
+        )
+        .unwrap();
+        assert!(
+            facts.functions.is_empty(),
+            "lazy @exec prose must not become a function identity"
+        );
+        assert!(facts
+            .units
+            .iter()
+            .all(|unit| unit.kind != UnitKind::Function));
+        assert!(
+            facts
+                .units
+                .iter()
+                .any(|unit| unit.kind == UnitKind::Namespace && unit.mode == "exec"),
+            "the lazy @exec heading stays an addressable reading location"
+        );
+        assert!(facts.references.iter().any(|reference| reference
+            .analysis
+            .as_ref()
+            .is_some_and(|analysis| analysis.state == EdgeState::External)));
+    }
+
+    #[test]
     fn conversion_preserves_upstream_states_and_is_one_node_per_function_unit() {
         let artifact = valid();
         let context = ProjectContext::from_artifact(&artifact, "sha256:test");
-        let facts = module_to_facts(&artifact, &artifact.modules[0], &context).unwrap();
+        let facts = module_to_facts(
+            &artifact,
+            &artifact.modules[0],
+            &context,
+            &artifact.modules[0].relative_path,
+        )
+        .unwrap();
         assert_eq!(facts.units.len(), 4);
         let function_unit = facts
             .units

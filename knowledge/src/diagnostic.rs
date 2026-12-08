@@ -13,6 +13,8 @@ pub mod code {
     // Input and scope.
     pub const INVALID_ROOT: &str = "knowledge.invalid_root";
     pub const SCOPE_ESCAPE: &str = "knowledge.scope_escape";
+    pub const SCOPE_MISMATCH: &str = "knowledge.scope_mismatch";
+    pub const SCOPE_CHANGED: &str = "knowledge.scope_changed";
     pub const SYMLINK_SKIPPED: &str = "knowledge.symlink_skipped";
     pub const EXCLUDED_PATH: &str = "knowledge.excluded_path";
     pub const BUDGET_EXCEEDED: &str = "knowledge.budget_exceeded";

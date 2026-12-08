@@ -1,10 +1,17 @@
 # Status
 
-Last updated: 2026-11-26 (release `0.1.0-beta.3`). Evidence-based: this file lists what the code does and
-what was actually executed. Anything not listed as verified is **NOT RUN** and
-must not be claimed as passing.
+Last updated: 2026-12-08 (release line `3.1.0-beta.3`, issue #28).
+Evidence-based: this file lists what the code does and what was actually
+executed. Anything not listed as verified is **NOT RUN** and must not be claimed
+as passing.
 
 ## Release state
+
+> Historical note: the block below records the internal `0.1.0-beta` line. The
+> current independent release line is `3.1.0-beta.N`; the latest published
+> public prerelease at the time of writing is `knowledge-v3.1.0-beta.3`
+> (GitHub, 2026-12-08); the previous line was `knowledge-v3.1.0-beta.2`. Per-candidate and per-release evidence is recorded in
+> the responsible Issue/PR and in `docs/releases/`, not duplicated here.
 
 - Channel: **beta** (`0.1.0-beta.3`), Linux x86_64. Not a stable claim.
 - Release: <https://github.com/cflmy/marqdo-tool/releases>
@@ -30,11 +37,15 @@ must not be claimed as passing.
 
 - Development specification: `marqdo-knowledge-development.md` (outside this
   repository).
-- Core CLI integration: `cflmy/marqdo-cli` `3.0.0-rc.4`
-  (`4bbefc92449ee480c8a2c89b0308feb4cda8d0e7`), `marqdo.analysis` revision 3,
-  `marqdo.cli-tool` revision 1, tool API revision 1.
-- Committed Analysis fixture: `tests/fixtures/analysis/mechanics.json`, produced
-  by the real rc.4 binary (provenance in that directory's README).
+- Core CLI integration: `cflmy/marqdo-cli` `3.1.0-beta.1`
+  (`823d62b25383eef06a8ff321a1ecfc4280dfbdfe`) for the issue #28 candidate,
+  `marqdo.analysis` revision 3, `marqdo.cli-tool` revision 1, tool API
+  revision 1. Historical rc.4 pin remains the reference for the original
+  Analysis fixture.
+- Committed Analysis fixtures: `tests/fixtures/analysis/mechanics.json`
+  (real rc.4 binary) and `tests/fixtures/analysis/lazy-log.json` (real
+  `3.1.0-beta.1` binary; lazy top-level `@exec` layout, zero functions);
+  provenance in that directory's README.
 
 ## Implemented and tested
 
@@ -52,6 +63,7 @@ must not be claimed as passing.
 | Exact / lexical / fuzzy / graph query, weighted RRF, bounded expansion | implemented | `src/query/*` tests, `tests/query.rs` |
 | Candidate location + evidence status (module/unit/anchor/span/digest, current/stale, `nature: unspecified`) | implemented | `tests/query.rs`, `spec/knowledge.md` §3.1.1/§4.1 |
 | Document role in query hits (`entry`/`index`/`log`/`document`/`concept`, additive) | implemented | `tests/query.rs` (`hits_expose_entry_navigation_and_concept_roles`), `spec/knowledge.md` §3.1.1/§4.1 |
+| Recorded-scope verification: `check`/`query` use the compile scope (`--exclude`, single file) for discovery and freshness; nested history roots compile independently; history isolation across full-text/graph/slice/semantic; lazy `@exec` has no callable identity | implemented | `tests/history_scope.rs`, `tests/history_core.rs`, `tests/fixtures/analysis/lazy-log.json`, `spec/knowledge.md` §5.1 |
 | First-round deterministic quality metrics (5-doc fixture: hit@1/hit@3/MRR, navigation role, stale refusal) | implemented | `tests/quality.rs`, `docs/QUALITY.md`（固定 fixture；非生产基准） |
 | Document / execution / hybrid slices with 32 KiB budget | implemented | `tests/query.rs`, `src/query/slice.rs` |
 | OKF v0.3 metadata recognition, reserved roles, concept aliases, `check --okf` conformance | implemented | `tests/okf.rs` |
@@ -69,7 +81,7 @@ must not be claimed as passing.
 | Upstream batch `--documents` Analysis interface (U01) | Current upstream exposes per-entry `check --emit`; this tool invokes it per `.mq.md` entry and merges contexts, as the specification permits for the development stage. |
 | Release archive native install on other platforms | Archive was built and cold-installed on Linux x86_64 only. |
 | Automatic CI publication of the Gitea release | The Woodpecker instance did not inject the repository token into tag pipelines; the tag lane records build/smoke evidence and a publish-skipped notice, and the prerelease was published from the same tagged SHA by a reviewed local invocation. |
-| GitHub Actions run for this beta | The GitHub workflow is committed but this workspace has no GitHub remote/run; the Woodpecker lane is the executed CI evidence. |
+| GitHub Actions run for the issue #28 candidate | The candidate branch must be projected to the public repo and a real run/job recorded before it can move past component-candidate state; until then this item is UNVERIFIED. |
 | Version-freeze reproducibility of `RELEASE_INFO.json` | It contains build metadata (`built_at_utc`, rustc/cargo versions); the archive SHA is recorded by the pipeline, not reproducible byte-for-byte from the same commit. |
 | Incremental write-granularity benchmark | Incremental compiles reuse facts (no re-analysis for plain-only edits) but rewrite the projection inside one transaction; the specification's write-count benchmark has not been run. |
 
@@ -87,6 +99,10 @@ must not be claimed as passing.
   are tested; retrieval quality depends entirely on the user-supplied model.
 - **Exact single-character CJK queries** use a bounded title/symbol/body probe
   and report truncation; they are not a complete index scan.
+- **Recorded verification scope**: `check`/`query` verify against the scope
+  recorded by the last `compile`; there is no separate flag to widen or narrow
+  the verification range. Changing the range requires a new `compile` (which
+  reports `knowledge.scope_changed` and replaces the projection).
 - **No migration**: any schema revision change requires `compile --rebuild`.
 
 ## Reproduce
@@ -97,7 +113,7 @@ scripts/cargo.sh clippy --all-targets -- -D warnings
 scripts/cargo.sh test --workspace --locked
 scripts/cargo.sh build --release --locked
 # Optional real-core integration lane:
-MARQDO_TEST_BIN=/path/to/marqdo cargo test --test core_cli --test compile
+MARQDO_TEST_BIN=/path/to/marqdo cargo test --test core_cli --test history_core
 # Full local release verification (requires real marqdo):
 MARQDO_BIN=/path/to/marqdo scripts/verify-release.sh
 ```

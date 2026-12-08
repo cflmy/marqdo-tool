@@ -51,6 +51,10 @@ pub fn compile(args: &CompileArgs, marqdo_bin: Option<&Path>) -> Result<Output, 
         "rebuild_generation": outcome.stats.rebuild_generation,
         "errors": outcome.diagnostics.error_count(),
         "warnings": outcome.diagnostics.warning_count(),
+        // The explicit compile scope this snapshot covers. `check` and `query`
+        // verify freshness against the recorded scope instead of the whole
+        // directory, so an excluded history subtree stays excluded everywhere.
+        "scope": outcome.scope,
     });
     let envelope = result_envelope(
         "compile",
@@ -74,6 +78,7 @@ struct CompileOutcome {
     snapshot_digest: String,
     stats: storage::PublishStats,
     diagnostics: DiagnosticSet,
+    scope: serde_json::Value,
 }
 
 fn compile_inner(
@@ -81,6 +86,7 @@ fn compile_inner(
     marqdo_bin: Option<&Path>,
 ) -> Result<CompileOutcome, KnowledgeError> {
     let scope = discovery::resolve_scope(&args.root, &args.exclude)?;
+    let scope_description = scope.describe();
     let mut snapshot = discovery::discover(&scope)?;
     let database_path = scope.database_path();
 
@@ -101,6 +107,20 @@ fn compile_inner(
     let previous_ref = previous.as_ref();
     let reuse = plan_reuse(previous_ref, &snapshot, core.as_ref());
     let mut diagnostics = snapshot.diagnostics.clone();
+    // A changed `--exclude`/single-file selection changes which sources the
+    // snapshot covers. Report it instead of silently reinterpreting the
+    // previous projection as if it had the same scope.
+    if let Some(previous) = previous_ref {
+        if !previous.meta.scope.is_null() && previous.meta.scope != scope_description {
+            diagnostics.push(
+                Diagnostic::warning(
+                    code::SCOPE_CHANGED,
+                    "the compile scope differs from the previous build; the projection now covers only the current scope",
+                )
+                .with_hint("the previous snapshot is replaced, not merged"),
+            );
+        }
+    }
 
     // Plain Markdown facts: reparse changed documents, reuse unchanged ones.
     let mut facts_by_path: HashMap<String, DocumentFacts> = HashMap::new();
@@ -401,6 +421,7 @@ fn compile_inner(
             snapshot_digest,
             stats,
             diagnostics,
+            scope: scope_description,
         });
     }
 
@@ -455,12 +476,29 @@ fn compile_inner(
         snapshot_digest,
         stats,
         diagnostics,
+        scope: scope_description,
     })
 }
 
 /// Statically check sources and an existing database without writing.
 pub fn check(args: &CheckArgs, marqdo_bin: Option<&Path>) -> Result<Output, KnowledgeError> {
-    let scope = discovery::resolve_scope(&args.root, &[])?;
+    // The compiled snapshot records its exact scope. Discovery, exclusion and
+    // freshness verification all reuse it, so `check` never widens the range
+    // (for example by scanning an excluded history subtree).
+    let requested = discovery::resolve_scope(&args.root, &[])?;
+    let database_path = requested.database_path();
+    let recorded = if database_path.exists() {
+        let store = ReadStore::open(&database_path)?;
+        let meta = store.build_meta()?;
+        Some((store, meta))
+    } else {
+        None
+    };
+    let scope = match &recorded {
+        Some((_, meta)) => discovery::resolve_recorded_scope(&args.root, &meta.scope)?,
+        None => requested,
+    };
+    let scope_description = scope.describe();
     let snapshot = discovery::discover(&scope)?;
     let mut diagnostics = snapshot.diagnostics.clone();
 
@@ -540,42 +578,27 @@ pub fn check(args: &CheckArgs, marqdo_bin: Option<&Path>) -> Result<Output, Know
     }
 
     // Existing database structure and currentness (never modified).
-    let database_path = scope.database_path();
     let mut database_state = "absent";
     let mut database_digest = serde_json::Value::Null;
-    if database_path.exists() {
-        match ReadStore::open(&database_path) {
-            Ok(store) => {
-                let meta = store.build_meta()?;
-                database_digest = serde_json::Value::String(meta.snapshot_digest.clone());
-                let currentness = store.currentness(&snapshot)?;
-                if currentness.current {
-                    database_state = "current";
-                } else {
-                    database_state = "stale";
-                    diagnostics.push(
-                        Diagnostic::warning(
-                            code::DATABASE_STALE,
-                            format!(
-                                "stored database does not match the current sources ({} changed input(s))",
-                                currentness.changed_inputs.len()
-                            ),
-                        )
-                        .with_hint("run `marqdo knowledge compile` to refresh the projection"),
-                    );
-                }
-                store.integrity_check(false)?;
-            }
-            Err(error)
-                if error.code == code::DATABASE_MISSING
-                    || error.code == code::DATABASE_NOT_OURS
-                    || error.code == code::DATABASE_OLD_SCHEMA
-                    || error.code == code::DATABASE_CORRUPT =>
-            {
-                return Err(error);
-            }
-            Err(error) => return Err(error),
+    if let Some((store, meta)) = &recorded {
+        database_digest = serde_json::Value::String(meta.snapshot_digest.clone());
+        let currentness = store.currentness(&snapshot)?;
+        if currentness.current {
+            database_state = "current";
+        } else {
+            database_state = "stale";
+            diagnostics.push(
+                Diagnostic::warning(
+                    code::DATABASE_STALE,
+                    format!(
+                        "stored database does not match the current sources under the recorded scope ({} changed input(s))",
+                        currentness.changed_inputs.len()
+                    ),
+                )
+                .with_hint("run `marqdo knowledge compile` to refresh the projection"),
+            );
         }
+        store.integrity_check(false)?;
     }
 
     diagnostics.sorted();
@@ -594,6 +617,7 @@ pub fn check(args: &CheckArgs, marqdo_bin: Option<&Path>) -> Result<Output, Know
         "database": database_state,
         "snapshot_digest": snapshot.snapshot_digest(),
         "database_snapshot_digest": database_digest,
+        "scope": scope_description,
     });
     let envelope = result_envelope(
         "check",
@@ -649,6 +673,7 @@ struct PreviousMeta {
     facts_cache_version: u32,
     rebuild_generation: u64,
     complete: bool,
+    scope: serde_json::Value,
     documents: u64,
     nodes: u64,
     edges: u64,
@@ -686,6 +711,7 @@ fn load_previous_state(
                         facts_cache_version: meta.facts_cache_version,
                         rebuild_generation: meta.rebuild_generation,
                         complete: meta.complete,
+                        scope: meta.scope.clone(),
                         documents,
                         nodes,
                         edges,
@@ -712,6 +738,7 @@ fn load_previous_state(
                         facts_cache_version: 0,
                         rebuild_generation: 0,
                         complete: false,
+                        scope: serde_json::Value::Null,
                         documents: 0,
                         nodes: 0,
                         edges: 0,
@@ -760,6 +787,7 @@ fn load_previous_state(
             facts_cache_version: meta.facts_cache_version,
             rebuild_generation: meta.rebuild_generation,
             complete: meta.complete,
+            scope: meta.scope.clone(),
             documents,
             nodes,
             edges,
