@@ -102,6 +102,104 @@ pub fn resolve_scope(input: &Path, excludes: &[String]) -> Result<Scope, Knowled
     })
 }
 
+/// Reconstruct the exact scope recorded by a previous `compile`.
+///
+/// `check` and `query` verify freshness against the same source set that the
+/// compiled snapshot covered, so a normal project that excludes a nested
+/// history directory keeps that exclusion during discovery, rebuild and
+/// snapshot verification. Only the root-relative `single_file` and `excludes`
+/// fields of the stored build scope are read; the stored description contains
+/// no machine absolute paths and is treated as untrusted local data. An
+/// unreadable stored scope fails closed instead of silently widening the
+/// verification scope.
+pub fn resolve_recorded_scope(
+    input: &Path,
+    recorded: &serde_json::Value,
+) -> Result<Scope, KnowledgeError> {
+    let excludes = recorded_excludes(recorded)?;
+    let mut scope = resolve_scope(input, &excludes)?;
+    match recorded {
+        serde_json::Value::Null => {}
+        serde_json::Value::Object(_) => {}
+        _ => {
+            return Err(KnowledgeError::environment(
+                code::DATABASE_CORRUPT,
+                "the stored build scope is not a JSON object",
+            ));
+        }
+    }
+    let recorded_single = match recorded.get("single_file") {
+        None | Some(serde_json::Value::Null) => None,
+        Some(serde_json::Value::String(path)) => Some(path.clone()),
+        Some(_) => {
+            return Err(KnowledgeError::environment(
+                code::DATABASE_CORRUPT,
+                "the stored build scope has an invalid single_file value",
+            ));
+        }
+    };
+    match (recorded_single, scope.single_file.clone()) {
+        (Some(recorded), None) => {
+            DocumentFormat::from_path(&recorded).ok_or_else(|| {
+                KnowledgeError::environment(
+                    code::DATABASE_CORRUPT,
+                    "the stored single-file scope is not a Markdown document",
+                )
+            })?;
+            validate_relative_path(&recorded).map_err(|message| {
+                KnowledgeError::environment(
+                    code::DATABASE_CORRUPT,
+                    format!("the stored single-file scope is invalid: {message}"),
+                )
+            })?;
+            scope.single_file = Some(recorded);
+        }
+        (Some(recorded), Some(requested)) if recorded != requested => {
+            return Err(KnowledgeError::environment(
+                code::SCOPE_MISMATCH,
+                "the requested root file differs from the scope of the stored database",
+            )
+            .with_hint("query the root the database was compiled for"));
+        }
+        (None, Some(_)) => {
+            return Err(KnowledgeError::environment(
+                code::SCOPE_MISMATCH,
+                "the stored database covers the whole root, not the requested single file",
+            )
+            .with_hint("query the root directory or recompile the single-file scope"));
+        }
+        _ => {}
+    }
+    Ok(scope)
+}
+
+/// Read the recorded `excludes` array without accepting malformed data.
+fn recorded_excludes(recorded: &serde_json::Value) -> Result<Vec<String>, KnowledgeError> {
+    let Some(value) = recorded.get("excludes") else {
+        return Ok(Vec::new());
+    };
+    if value.is_null() {
+        return Ok(Vec::new());
+    }
+    let Some(items) = value.as_array() else {
+        return Err(KnowledgeError::environment(
+            code::DATABASE_CORRUPT,
+            "the stored build scope has an invalid excludes value",
+        ));
+    };
+    let mut excludes = Vec::with_capacity(items.len());
+    for item in items {
+        let Some(pattern) = item.as_str() else {
+            return Err(KnowledgeError::environment(
+                code::DATABASE_CORRUPT,
+                "the stored build scope has a non-string exclude pattern",
+            ));
+        };
+        excludes.push(pattern.to_string());
+    }
+    Ok(excludes)
+}
+
 fn file_name_string(path: &Path) -> Result<String, KnowledgeError> {
     path.file_name()
         .and_then(|name| name.to_str())
@@ -789,6 +887,58 @@ mod tests {
         std::fs::write(root.join("doc.md"), "# changed\n").unwrap();
         let diagnostics = snapshot.verify_unchanged();
         assert!(diagnostics.iter().any(|d| d.code == code::SOURCE_CHANGED));
+    }
+
+    #[test]
+    fn recorded_scope_reuses_excludes_and_single_file_identity() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        write_file(root, "keep.md", "# keep\n");
+        write_file(root, "history/session.md", "# history\n");
+        write_file(root, "one.md", "# one\n");
+        write_file(root, "two.md", "# two\n");
+
+        // A recorded directory scope keeps its exclusions during discovery.
+        let recorded = serde_json::json!({"single_file": null, "excludes": ["history/**"]});
+        let scope = resolve_recorded_scope(root, &recorded).unwrap();
+        assert_eq!(scope.excludes, vec!["history/**".to_string()]);
+        let paths: Vec<_> = discover(&scope)
+            .unwrap()
+            .files
+            .into_iter()
+            .map(|file| file.rel_path)
+            .collect();
+        assert_eq!(paths, vec!["keep.md", "one.md", "two.md"]);
+
+        // A recorded single-file scope is reconstructed from the parent root.
+        let recorded = serde_json::json!({"single_file": "one.md", "excludes": []});
+        let scope = resolve_recorded_scope(root, &recorded).unwrap();
+        assert_eq!(scope.single_file.as_deref(), Some("one.md"));
+        let paths: Vec<_> = discover(&scope)
+            .unwrap()
+            .files
+            .into_iter()
+            .map(|file| file.rel_path)
+            .collect();
+        assert_eq!(paths, vec!["one.md"]);
+
+        // A different requested file cannot silently reuse that database.
+        let error = resolve_recorded_scope(&root.join("two.md"), &recorded).unwrap_err();
+        assert_eq!(error.code, code::SCOPE_MISMATCH);
+
+        // Malformed stored scope fails closed instead of widening the range.
+        assert_eq!(
+            resolve_recorded_scope(root, &serde_json::json!({"excludes": [1]}))
+                .unwrap_err()
+                .code,
+            code::DATABASE_CORRUPT
+        );
+        assert_eq!(
+            resolve_recorded_scope(root, &serde_json::json!([]))
+                .unwrap_err()
+                .code,
+            code::DATABASE_CORRUPT
+        );
     }
 
     #[test]

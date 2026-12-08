@@ -23,6 +23,19 @@ derived, can be deleted at any time and is rebuilt from the Markdown sources.
 There is no project configuration file, no metadata sidecar, no node manifest
 and no separate knowledge IR file.
 
+`compile` records its explicit scope, and `check`/`query` verify freshness
+against that recorded scope. This is also how execution history is kept out of
+ordinary retrieval: exclude a nested history subtree from the normal compile and
+compile the history directory as its own explicit root.
+
+```sh
+marqdo knowledge compile project --exclude 'history/**'   # ordinary knowledge
+marqdo knowledge query '归一化' --root project            # history never leaks in
+marqdo knowledge compile project/history                  # explicit history range
+marqdo knowledge query '上次失败的原因' --root project/history
+```
+
+
 ## Release
 
 Current release: **`3.1.0-beta.2`** (beta channel, Linux x86_64). See

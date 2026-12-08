@@ -1,3 +1,20 @@
+## Unreleased
+
+- `check`/`query` verify freshness against the compile scope recorded in the
+  build row instead of scanning the whole directory. An excluded history
+  subtree stays excluded for discovery, rebuild and snapshot verification; a
+  changed compile scope is reported as `knowledge.scope_changed`; malformed or
+  mismatched recorded scopes fail closed.
+- Nested knowledge roots inside a Marqdo project (for example an explicit
+  `history/` range) map the core CLI's project-relative Analysis module paths
+  onto the selected root; out-of-root modules are not indexed.
+- Additive `payload.scope` (`single_file`, `excludes`, no machine paths) in
+  `compile`/`check`/`query`; `--snapshot` results identify the stored snapshot
+  digest they actually read.
+- History-scope isolation tests (full-text, graph expansion, slices, semantic
+  channel, rebuild/stale) and a real-core-CLI lazy `@exec` acceptance test; new
+  captured `tests/fixtures/analysis/lazy-log.json` fixture.
+
 ## 3.1.0-beta.2
 
 - Fix `edges` SQLite `CHECK` constraint so external URL links (`https://`, `http://`, `mailto:`, etc.) persist inert `external` nodes and `state = 'external'` edges during `compile` instead of failing with `knowledge.database_corrupt` (#26).
