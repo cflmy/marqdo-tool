@@ -38,9 +38,9 @@ marqdo knowledge query '上次失败的原因' --root project/history
 
 ## Release
 
-Current release: **`3.1.0-beta.2`** (beta channel, Linux x86_64). See
+Current release: **`3.1.0-beta.3`** (beta channel, Linux x86_64). See
 [`CHANGELOG.md`](CHANGELOG.md) and
-[`docs/releases/0.1.0-beta.4.md`](docs/releases/0.1.0-beta.4.md) for what is
+[`docs/releases/3.1.0-beta.3.md`](docs/releases/3.1.0-beta.3.md) for what is
 included and what is explicitly NOT done. CI/CD configuration is described in
 [`docs/ci.md`](docs/ci.md); the release procedure is in
 [`docs/releasing.md`](docs/releasing.md).

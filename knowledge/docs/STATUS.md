@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-08 (development line `3.1.0-beta.2` + issue #28 candidate).
+Last updated: 2026-12-08 (release line `3.1.0-beta.3`, issue #28).
 Evidence-based: this file lists what the code does and what was actually
 executed. Anything not listed as verified is **NOT RUN** and must not be claimed
 as passing.
@@ -9,8 +9,8 @@ as passing.
 
 > Historical note: the block below records the internal `0.1.0-beta` line. The
 > current independent release line is `3.1.0-beta.N`; the latest published
-> public prerelease at the time of writing is `knowledge-v3.1.0-beta.2`
-> (GitHub, 2026-12-07). Per-candidate and per-release evidence is recorded in
+> public prerelease at the time of writing is `knowledge-v3.1.0-beta.3`
+> (GitHub, 2026-12-08); the previous line was `knowledge-v3.1.0-beta.2`. Per-candidate and per-release evidence is recorded in
 > the responsible Issue/PR and in `docs/releases/`, not duplicated here.
 
 - Channel: **beta** (`0.1.0-beta.3`), Linux x86_64. Not a stable claim.

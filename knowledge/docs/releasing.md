@@ -1,6 +1,6 @@
 # Releasing marqdo-knowledge
 
-This project is on the **beta** channel (`0.1.0-beta.N`); current version `0.1.0-beta.3`. A beta release claims
+This project is on the **beta** channel (`3.1.0-beta.N` on the current release line); current version `3.1.0-beta.3`. A beta release claims
 only what the pipeline and recorded evidence establish. It does **not** claim
 stable quality gates, and the development specification's §16 retrieval and
 performance targets remain NOT RUN.
@@ -52,17 +52,32 @@ the same archive SHA-256.
 Record the archive name and SHA-256 in the tag annotation and release page. Do
 not commit build artifacts: `dist/` is ignored.
 
-## 4. Tag and publish (beta)
+## 4. Tag and publish (beta, current policy)
 
-```sh
-git tag -a v0.1.0-beta.N -m "marqdo-knowledge 0.1.0-beta.N; archive <name> sha256 <hash>"
-git push origin master --tags
-```
+Publishing is governed by [the release policy](../../../docs/RELEASE-POLICY.md):
+the tag and release are created by GitHub Actions from the public source
+projection, not by a local `git push --tags`. The public repository is
+`cflmy/marqdo-tool`; knowledge lives under `knowledge/`.
 
-The tag-only release lane uploads the archive, SHA-256 and `RELEASE_INFO.json`,
-and publishes a prerelease using `docs/releases/<version>.md` as the body. A tag
-push must not introduce new source changes; if the tree changed, restart at step
-1 with a new SHA.
+1. Merge the candidate into `master` only after the public candidate CI and the
+   internal required status (`github-actions/knowledge`) succeed.
+2. Promote the exact gitlinks (knowledge -> Tool aggregate -> root), project
+   `marqdo-tool` from the frozen root commit and let the public `main` CI pass.
+3. Dispatch the public `release` workflow with `component=knowledge`, the
+   version from `Cargo.toml`, the approved public CLI asset URL/SHA-256 from
+   `scripts/public/approved-runtimes.json`, and `publish=false`. Verify the
+   Linux, Windows and macOS build jobs plus the cold-install smoke.
+4. Re-dispatch the same workflow with `publish=true` from the frozen public
+   `main` commit. The publish job verifies the frozen assets, creates the
+   `<component>-v<version>` tag at the dispatched commit, publishes the
+   prerelease and reads every asset back anonymously. Tag and bytes are
+   immutable; a changed tree requires a new version.
+5. The root mirror workflow (protected Gitee environment) mirrors the same tag
+   and bytes to Gitee; the Tool domain's public *source* remains GitHub-only.
+
+Record the actual run/job ids, asset sizes and SHA-256 values in the responsible
+GitHub Actions run and the internal Issue/PR comment; do not fabricate a tag,
+release, asset or PASS.
 
 ## 5. Beta exit conditions for this repository
 

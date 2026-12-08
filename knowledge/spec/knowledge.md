@@ -13,7 +13,7 @@ there is never a second active contract.
   "schema": "marqdo.cli-tool",
   "schema_version": 1,
   "name": "marqdo-knowledge",
-  "version": "3.1.0-beta.2",
+  "version": "3.1.0-beta.3",
   "command": "knowledge",
   "entrypoint": "bin/marqdo-knowledge",
   "requires": {"api_revision": 1, "analysis": 3}

@@ -1,4 +1,4 @@
-## Unreleased
+## 3.1.0-beta.3
 
 - `check`/`query` verify freshness against the compile scope recorded in the
   build row instead of scanning the whole directory. An excluded history
