@@ -1,47 +1,48 @@
 # 验收记录
 
-当前门禁接受 Marqdo `3.0.0-rc.4`–`3.0.0-rc.6` 的同一公开 Analysis 3 协议（当前候选 rc.6，CI 镜像仍为 rc.5；见 PROTOCOL_BASELINE）。每次运行
-`scripts/validate-control-flow.py` 都会写入
-`docs/validation/<cli-source-sha>.json`，记录 lint commit、lint 版本、
-Tool bundle 摘要、核心二进制前后摘要、平台、UTC 时间与逐门禁结果。
+当前门禁只接受 Marqdo `3.1.1-beta.2` 的当前无版本 `marqdo.analysis` 合同
+（见 [PROTOCOL_BASELINE.md](PROTOCOL_BASELINE.md)）。验收由真实 CLI、本仓
+测试与打包安装入口执行；未运行的项写 `UNVERIFIED`，不以历史结果代替。
 
 ## 冻结核心
 
 | 项目 | 固定值 |
 |---|---|
-| 源码提交 | `452e9a32bd9e40dba427d4180691c58bab74449e` |
-| Linux x86_64 归档 SHA-256 | `9c3f166b5e5b8840d39d10019074e4e1c42432fc23e26c69670e64fdcf4e15d8` |
-| 归档内 CLI SHA-256 | `a7306962689c635445a59043971ea2eb09298e01feeee81f0ba07b1f3e10306e` |
-| Analysis schema SHA-256 | `03929300cec53bb29309a933f74c1aa807943bfd7dbecc80cf4f7f54d037eb30` |
+| 公共源码提交 | `97fc603da8cb0fa4bd62a161ba7e869331c89102` |
+| Linux x86_64 归档 SHA-256 | `8d1f903441c19857b295e9ee0b6e20df777d8d549ef2183e2af6054bcccb4567` |
+| 归档内 CLI SHA-256 | `d69e37c95a24bb38a0264746697d930581e15e4e8db7ecee7804348bd17fb674` |
+| 归档内 Worker SHA-256 | `f35161f99e205fedb2a645d50dada3bcca926d0697c6a6d7cf26096a4b2d1974` |
 
 核心二进制在门禁前后必须保持同一 SHA-256，证明 Lint 没有修改核心。
 
-## 发布门禁
+## 当前门禁
 
 | 门禁 | 内容 | 判定 |
 |---|---|---|
-| G01 | `scripts/check-no-legacy.sh` | `src/`、`tool.json`、`scripts/` 无旧契约残留，0 命中 |
-| G02 | `cargo fmt --all --check`、`cargo clippy --all-targets -D warnings`、`cargo test --locked` | 全部退出 0，记录通过数 |
-| G03 | `scripts/package-tool.sh` + 隔离注册目录 + `marqdo tool install/list/remove` | 安装、分发、卸载成功，退出码 0/1/2 透传，卸载后分发失败 |
+| G01 | `scripts/check-no-legacy.sh` | `src/`、`tool.json`、`scripts/` 无旧契约读取路径 |
+| G02 | `cargo fmt --all -- --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo test --locked` | 全部退出 0，记录通过数 |
+| G03 | `scripts/package-tool.sh` + 隔离注册目录 + `marqdo tool install/list/remove` | 安装、分发、卸载成功，退出码透传 |
 | G04 | 正向规则与安全修复 | inventory、多臂、嵌套循环、Knowledge 示例均为 `complete`；dry-run 不写；正式修复幂等 |
 | G05 | JSON 报告契约 | 单文件报告通过 `schemas/marqdo-lint-v1.schema.json` 校验 |
-| G06 | 负例 fail closed | 旧 revision 3 字段集合、错误 `source_digest`、错误 revision、旧 Tool manifest 均失败 |
-| G07 | 单核心证据 | 本脚本生成 manifest，绑定核心源码/归档/二进制 SHA |
-| G08 | 文档事实一致 | README、PROTOCOL_BASELINE、VALIDATION、ARCHITECTURE、CLI 只描述当前边界 |
-| G09 | CI | `.woodpecker/main.yml` 运行 G01–G07，红即阻塞 |
-| G10 | 独立应用试跑 | 当前标为 `UNVERIFIED`，不声明误报率 |
+| G06 | 负例 fail closed | 携带 `schema_version` 的旧制品、旧字段集合、错误 `source_digest`、旧 Tool manifest、未知关键能力、重复键、超预算、非法 wrapper 均失败 |
+| G07 | 单核心证据 | manifest 绑定核心源码/归档/二进制 SHA |
+| G08 | 文档事实一致 | README、PROTOCOL_BASELINE、VALIDATION、CLI 只描述当前边界 |
 
-缺少任一 P0 门禁或任一负例未 fail closed，脚本非零退出，不得发布。
+G02/G03 由 `scripts/package-tool.sh` 与 CI 治理计划执行；G06 的协议负例由
+`tests/input_pipeline.rs`、`tests/protocol_extensions.rs` 与
+`tests/cli.rs` 覆盖，并另有真实 CLI 的 `tool install` 负例。
 
 ## 负例
 
-`scripts/validate-control-flow.py` 的 G06 至少覆盖：
-
-- 旧 revision 3 字段集合（缺少 `source`/`document`/`anchors`）→ 退出 2，提示
-  重新生成 Analysis、重装 Tool、重建 lint；
-- `schema_version` 不是 3 → 退出 2，不解码；
+- 携带 `schema_version`（任何值）的 Analysis → 退出 2，提示用当前 CLI 重新
+  生成，不探测、不双读；
+- 旧字段集合（缺少 `source`/`document`/`anchors`）→ 退出 2，提示重新生成；
 - `sha256(source)` 与 `source_digest` 不符 → 退出 2，不运行规则；
-- 旧 `tool.json` 带 `compatibility` → 安装失败，提示按 revision 1 重写。
+- 旧 `tool.json`（`schema_version`、`api_revision`、`analysis`）→
+  `tool.manifest_retired_version`，安装失败；
+- 声明 CLI 未提供的能力 → 安装前拒绝并报告能力身份；
+- 未知关键扩展 → 拒绝该 Analysis；未知非关键扩展 → 跳过且核心结果不变；
+- 重复对象键（含能力身份）、非法 wrapper、超预算 data → 退出 2。
 
 单元/集成测试还覆盖非法模块身份、重复 unit/function、越界或非 UTF-8 边界
 span、坏 statement/expression 形状、坏 reference state、resource
@@ -50,10 +51,10 @@ span、坏 statement/expression 形状、坏 reference state、resource
 ## 复现
 
 ```sh
-export MARQDO_BIN=/abs/unpacked/marqdo-3.0.0-rc.4-x86_64-unknown-linux-gnu/marqdo
-sha256sum "$MARQDO_BIN"                  # a7306962…
+export MARQDO_BIN=/abs/unpacked/marqdo-3.1.1-beta.2-x86_64-unknown-linux-gnu/marqdo
+sha256sum "$MARQDO_BIN"                  # d69e37c9…
 cargo fmt --all -- --check
-cargo clippy --all-targets -- -D warnings
+cargo clippy --all-targets --locked -- -D warnings
 cargo test --locked
 ./scripts/check-no-legacy.sh
 ./scripts/package-tool.sh
@@ -61,20 +62,21 @@ export MARQDO_TOOL_HOME="$PWD/target/validation/registry"
 "$MARQDO_BIN" tool install .cache/tool-bundle/tool.json
 "$MARQDO_BIN" lint examples/nested/inventory.mq.md --format json
 "$MARQDO_BIN" tool remove lint
-python3 scripts/validate-control-flow.py "$MARQDO_BIN"
 sha256sum "$MARQDO_BIN"                  # 前后一致
 ```
 
-## 已知上游欠账（诚实记录）
+`tests/fixtures/current/` 的 Analysis 由上述固定 CLI 真实生成；
+`tests/fixtures/rc4/` 只作为旧制品的拒绝负例保留，不参与正向规则。
+
+## 已知未验证项（诚实记录）
 
 - `UNVERIFIED`：本仓库无法取得 qdagent/qdqc 的固定提交归档，未完成独立应用
   试跑，不声明误报率。
-- rc.4 的 stdlib 模块里部分 `signature.params[].span` 不落在对应 artifact
-  source 的 UTF-8 字符边界上。该字段只用于展示，不参与规则对齐；Lint 仍然
-  严格校验 document、unit、function、statement、reference、call、resource
-  span。此上游问题已记录，未冒充已完成。
+- 旧 rc.4 时代的 `scripts/validate-control-flow.py` 固定 rc.4 常量与代理核心，
+  仅作为历史审计记录保留，不再作为当前门禁运行。当前门禁见上表。
 
 ## 历史
 
-旧核心与旧制品验收记录保留为 `docs/validation/historical-*.json`，仅用于
-审计追溯，不参与当前门禁；当前树没有对旧核心或旧字段集合的兼容路径。
+旧核心与旧制品验收记录保留为 `docs/validation/historical-*.json` 与 rc.4
+fixture，仅用于审计追溯，不参与当前门禁；当前树没有对旧核心或旧字段集合的
+兼容路径。

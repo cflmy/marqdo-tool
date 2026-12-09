@@ -1,0 +1,598 @@
+{
+  "schema": "marqdo.analysis",
+  "producer": {
+    "name": "marqdo",
+    "version": "3.1.1-beta.2",
+    "markdown_profile": "marqdo.md.v1"
+  },
+  "project": {
+    "root_id": "sha256:cceb51765cdfc58898339ca161c0d61b93d2218dd4505dcfee0779c87ef1d303",
+    "identity_kind": "workspace_snapshot",
+    "entry_module_id": "root:default::multi-arm.mq.md",
+    "lock_digest": "",
+    "manifest_digest": "",
+    "stdlib": {
+      "version": "3.1.0-beta.1",
+      "digest": "sha256:4e47b0ff4b1e17d252cc74f20837014298fed4831050d65ca0c69f9cbdac55e9",
+      "instance_id": "std:marqdo-stdlib@3.1.0-beta.1#4e47b0ff4b1e17d252cc74f20837014298fed4831050d65ca0c69f9cbdac55e9"
+    },
+    "extensions": []
+  },
+  "modules": [
+    {
+      "id": "root:default::multi-arm.mq.md",
+      "package_instance_id": "root:default",
+      "relative_path": "multi-arm.mq.md",
+      "source_digest": "92485c1da250e6658de4908bf4b49156b2094188d0aa02cb133c8388a116f3e0",
+      "source": "## @exec main\n\n根据输入条件依次选择一个结果。\n\n1. `if false`：首个条件。\n   *return 1*\n2. `else if true`：后续条件可以是字面量。\n   *return 2*\n3. `else if false`：最后一个条件。\n   *return 3*\n4. `else`：前面的条件全部不成立时返回默认值。\n   *return 4*\n\n`end`\n",
+      "document": {
+        "children": [
+          {
+            "children": [
+              {
+                "children": [],
+                "kind": "text",
+                "literal": "@exec main",
+                "span": {
+                  "end": 13,
+                  "start": 3
+                }
+              }
+            ],
+            "kind": "heading",
+            "level": 2,
+            "setext": false,
+            "span": {
+              "end": 13,
+              "start": 0
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "kind": "text",
+                "literal": "根据输入条件依次选择一个结果。",
+                "span": {
+                  "end": 60,
+                  "start": 15
+                }
+              }
+            ],
+            "kind": "paragraph",
+            "span": {
+              "end": 60,
+              "start": 15
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [
+                  {
+                    "children": [
+                      {
+                        "children": [],
+                        "kind": "code",
+                        "literal": "if false",
+                        "span": {
+                          "end": 75,
+                          "start": 65
+                        },
+                        "ticks": 1
+                      },
+                      {
+                        "children": [],
+                        "kind": "text",
+                        "literal": "：首个条件。",
+                        "span": {
+                          "end": 93,
+                          "start": 75
+                        }
+                      },
+                      {
+                        "children": [],
+                        "kind": "soft_break",
+                        "span": {
+                          "end": 94,
+                          "start": 93
+                        }
+                      },
+                      {
+                        "children": [
+                          {
+                            "children": [],
+                            "kind": "text",
+                            "literal": "return 1",
+                            "span": {
+                              "end": 106,
+                              "start": 98
+                            }
+                          }
+                        ],
+                        "kind": "emph",
+                        "span": {
+                          "end": 107,
+                          "start": 97
+                        }
+                      }
+                    ],
+                    "kind": "paragraph",
+                    "span": {
+                      "end": 107,
+                      "start": 65
+                    }
+                  }
+                ],
+                "kind": "item",
+                "span": {
+                  "end": 107,
+                  "start": 62
+                },
+                "task": null
+              },
+              {
+                "children": [
+                  {
+                    "children": [
+                      {
+                        "children": [],
+                        "kind": "code",
+                        "literal": "else if true",
+                        "span": {
+                          "end": 125,
+                          "start": 111
+                        },
+                        "ticks": 1
+                      },
+                      {
+                        "children": [],
+                        "kind": "text",
+                        "literal": "：后续条件可以是字面量。",
+                        "span": {
+                          "end": 161,
+                          "start": 125
+                        }
+                      },
+                      {
+                        "children": [],
+                        "kind": "soft_break",
+                        "span": {
+                          "end": 162,
+                          "start": 161
+                        }
+                      },
+                      {
+                        "children": [
+                          {
+                            "children": [],
+                            "kind": "text",
+                            "literal": "return 2",
+                            "span": {
+                              "end": 174,
+                              "start": 166
+                            }
+                          }
+                        ],
+                        "kind": "emph",
+                        "span": {
+                          "end": 175,
+                          "start": 165
+                        }
+                      }
+                    ],
+                    "kind": "paragraph",
+                    "span": {
+                      "end": 175,
+                      "start": 111
+                    }
+                  }
+                ],
+                "kind": "item",
+                "span": {
+                  "end": 175,
+                  "start": 108
+                },
+                "task": null
+              },
+              {
+                "children": [
+                  {
+                    "children": [
+                      {
+                        "children": [],
+                        "kind": "code",
+                        "literal": "else if false",
+                        "span": {
+                          "end": 194,
+                          "start": 179
+                        },
+                        "ticks": 1
+                      },
+                      {
+                        "children": [],
+                        "kind": "text",
+                        "literal": "：最后一个条件。",
+                        "span": {
+                          "end": 218,
+                          "start": 194
+                        }
+                      },
+                      {
+                        "children": [],
+                        "kind": "soft_break",
+                        "span": {
+                          "end": 219,
+                          "start": 218
+                        }
+                      },
+                      {
+                        "children": [
+                          {
+                            "children": [],
+                            "kind": "text",
+                            "literal": "return 3",
+                            "span": {
+                              "end": 231,
+                              "start": 223
+                            }
+                          }
+                        ],
+                        "kind": "emph",
+                        "span": {
+                          "end": 232,
+                          "start": 222
+                        }
+                      }
+                    ],
+                    "kind": "paragraph",
+                    "span": {
+                      "end": 232,
+                      "start": 179
+                    }
+                  }
+                ],
+                "kind": "item",
+                "span": {
+                  "end": 232,
+                  "start": 176
+                },
+                "task": null
+              },
+              {
+                "children": [
+                  {
+                    "children": [
+                      {
+                        "children": [],
+                        "kind": "code",
+                        "literal": "else",
+                        "span": {
+                          "end": 242,
+                          "start": 236
+                        },
+                        "ticks": 1
+                      },
+                      {
+                        "children": [],
+                        "kind": "text",
+                        "literal": "：前面的条件全部不成立时返回默认值。",
+                        "span": {
+                          "end": 296,
+                          "start": 242
+                        }
+                      },
+                      {
+                        "children": [],
+                        "kind": "soft_break",
+                        "span": {
+                          "end": 297,
+                          "start": 296
+                        }
+                      },
+                      {
+                        "children": [
+                          {
+                            "children": [],
+                            "kind": "text",
+                            "literal": "return 4",
+                            "span": {
+                              "end": 309,
+                              "start": 301
+                            }
+                          }
+                        ],
+                        "kind": "emph",
+                        "span": {
+                          "end": 310,
+                          "start": 300
+                        }
+                      }
+                    ],
+                    "kind": "paragraph",
+                    "span": {
+                      "end": 310,
+                      "start": 236
+                    }
+                  }
+                ],
+                "kind": "item",
+                "span": {
+                  "end": 310,
+                  "start": 233
+                },
+                "task": null
+              }
+            ],
+            "kind": "list",
+            "ordered": true,
+            "span": {
+              "end": 310,
+              "start": 62
+            },
+            "start": 1,
+            "tight": true
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "kind": "code",
+                "literal": "end",
+                "span": {
+                  "end": 317,
+                  "start": 312
+                },
+                "ticks": 1
+              }
+            ],
+            "kind": "paragraph",
+            "span": {
+              "end": 317,
+              "start": 312
+            }
+          }
+        ],
+        "kind": "document",
+        "span": {
+          "end": 318,
+          "start": 0
+        }
+      },
+      "units": [
+        {
+          "id": "root:default::multi-arm.mq.md#",
+          "path": [],
+          "parent_id": null,
+          "kind": "root",
+          "name": "",
+          "level": 0,
+          "mode": "knowledge",
+          "mode_origin": "default",
+          "mode_source_unit_id": "root:default::multi-arm.mq.md#",
+          "heading_span": null,
+          "span": {
+            "start": 0,
+            "end": 318
+          },
+          "function": null
+        },
+        {
+          "id": "root:default::multi-arm.mq.md#main",
+          "path": [
+            "main"
+          ],
+          "parent_id": "root:default::multi-arm.mq.md#",
+          "kind": "function",
+          "name": "main",
+          "level": 2,
+          "mode": "exec",
+          "mode_origin": "explicit",
+          "mode_source_unit_id": "root:default::multi-arm.mq.md#main",
+          "heading_span": {
+            "start": 0,
+            "end": 13
+          },
+          "span": {
+            "start": 0,
+            "end": 318
+          },
+          "function": "root:default::multi-arm.mq.md::main"
+        }
+      ],
+      "anchors": [
+        {
+          "anchor": "main",
+          "unit_id": "root:default::multi-arm.mq.md#main"
+        }
+      ],
+      "functions": [
+        {
+          "id": "root:default::multi-arm.mq.md::main",
+          "unit_id": "root:default::multi-arm.mq.md#main",
+          "local_name": "main",
+          "namespace": null,
+          "span": {
+            "start": 0,
+            "end": 317
+          },
+          "heading_span": {
+            "start": 0,
+            "end": 13
+          },
+          "signature": {
+            "kind": "inferred",
+            "params": []
+          },
+          "effects": [
+            "unknown"
+          ],
+          "body": [
+            {
+              "arms": [
+                {
+                  "body": [
+                    {
+                      "kind": "return",
+                      "span": {
+                        "end": 107,
+                        "start": 97
+                      },
+                      "value": {
+                        "kind": "literal",
+                        "span": {
+                          "end": 0,
+                          "start": 0
+                        },
+                        "type": "int",
+                        "value": "1"
+                      }
+                    }
+                  ],
+                  "condition": {
+                    "kind": "literal",
+                    "span": {
+                      "end": 0,
+                      "start": 0
+                    },
+                    "type": "bool",
+                    "value": false
+                  },
+                  "condition_span": {
+                    "end": 75,
+                    "start": 65
+                  },
+                  "span": {
+                    "end": 75,
+                    "start": 65
+                  }
+                },
+                {
+                  "body": [
+                    {
+                      "kind": "return",
+                      "span": {
+                        "end": 175,
+                        "start": 165
+                      },
+                      "value": {
+                        "kind": "literal",
+                        "span": {
+                          "end": 0,
+                          "start": 0
+                        },
+                        "type": "int",
+                        "value": "2"
+                      }
+                    }
+                  ],
+                  "condition": {
+                    "kind": "literal",
+                    "span": {
+                      "end": 0,
+                      "start": 0
+                    },
+                    "type": "bool",
+                    "value": true
+                  },
+                  "condition_span": {
+                    "end": 125,
+                    "start": 111
+                  },
+                  "span": {
+                    "end": 125,
+                    "start": 111
+                  }
+                },
+                {
+                  "body": [
+                    {
+                      "kind": "return",
+                      "span": {
+                        "end": 232,
+                        "start": 222
+                      },
+                      "value": {
+                        "kind": "literal",
+                        "span": {
+                          "end": 0,
+                          "start": 0
+                        },
+                        "type": "int",
+                        "value": "3"
+                      }
+                    }
+                  ],
+                  "condition": {
+                    "kind": "literal",
+                    "span": {
+                      "end": 0,
+                      "start": 0
+                    },
+                    "type": "bool",
+                    "value": false
+                  },
+                  "condition_span": {
+                    "end": 194,
+                    "start": 179
+                  },
+                  "span": {
+                    "end": 194,
+                    "start": 179
+                  }
+                },
+                {
+                  "body": [
+                    {
+                      "kind": "return",
+                      "span": {
+                        "end": 310,
+                        "start": 300
+                      },
+                      "value": {
+                        "kind": "literal",
+                        "span": {
+                          "end": 0,
+                          "start": 0
+                        },
+                        "type": "int",
+                        "value": "4"
+                      }
+                    }
+                  ],
+                  "condition": {
+                    "kind": "literal",
+                    "span": {
+                      "end": 0,
+                      "start": 0
+                    },
+                    "type": "bool",
+                    "value": true
+                  },
+                  "condition_span": {
+                    "end": 242,
+                    "start": 236
+                  },
+                  "span": {
+                    "end": 242,
+                    "start": 236
+                  }
+                }
+              ],
+              "kind": "branch",
+              "span": {
+                "end": 75,
+                "start": 65
+              }
+            }
+          ]
+        }
+      ],
+      "imports": [],
+      "references": [],
+      "calls": [],
+      "resources": []
+    }
+  ],
+  "diagnostics": []
+}

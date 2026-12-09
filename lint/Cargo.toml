@@ -1,6 +1,6 @@
 [package]
 name = "marqdo-lint"
-version = "3.1.0-beta.1"
+version = "3.1.1-beta.1"
 edition = "2021"
 rust-version = "1.89"
 description = "面向 Marqdo 可执行文档的独立可读性检查工具"

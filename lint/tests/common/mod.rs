@@ -9,13 +9,23 @@ use marqdo_lint::{
 
 pub fn fixture_path(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures/rc4")
+        .join("tests/fixtures/current")
         .join(name)
 }
 
 pub fn analysis_value(stem: &str) -> serde_json::Value {
     serde_json::from_slice(&std::fs::read(fixture_path(&format!("{stem}.analysis.json"))).unwrap())
         .unwrap()
+}
+
+/// A retired versioned Analysis artifact, kept only as a fail-closed negative.
+pub fn retired_analysis_bytes(stem: &str) -> Vec<u8> {
+    std::fs::read(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/rc4")
+            .join(format!("{stem}.analysis.json")),
+    )
+    .unwrap()
 }
 
 pub fn projection(stem: &str) -> ExecutionProjection {

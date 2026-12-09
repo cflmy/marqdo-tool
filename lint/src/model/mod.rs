@@ -1,4 +1,5 @@
 mod analysis;
+mod extensions;
 mod markdown;
 mod source;
 mod span;
@@ -11,6 +12,7 @@ pub use analysis::{
     Producer, ReferenceState, ReferenceTargetKind, ResourceKind, SignatureKind, StdlibIdentity,
     UnitKind,
 };
+pub use extensions::{validate_extensions, ExtensionValue, Extensions};
 pub use markdown::{
     Carrier, CarrierKind, HeadingSegment, MarkdownNode, MarkdownTree, NodeId, ProseFragment,
 };

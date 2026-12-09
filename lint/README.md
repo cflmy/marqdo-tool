@@ -1,20 +1,24 @@
 # marqdo-lint
 
 `marqdo-lint` 是面向 Marqdo `.mq.md` 可执行文档的独立可读性检查工具。它只
-消费当前公开协议：用一次 `check --emit` 取得 Analysis revision 3，用
-`modules[].document` 作为 Markdown 容器，用 `modules[].source` 作为唯一源码，
-检查分支、循环、链接、调用、叙述和说明的阅读质量。
+消费当前公开协议：用一次 `check --emit` 取得当前无版本的 `marqdo.analysis`
+制品，用 `modules[].document` 作为 Markdown 容器，用 `modules[].source` 作为
+唯一源码，检查分支、循环、链接、调用、叙述和说明的阅读质量。
 
 ## 当前基线
 
-- 冻结 Marqdo `3.0.0-rc.4`，源码 `452e9a32…`，详见 [协议基线](docs/PROTOCOL_BASELINE.md)
+- 冻结 Marqdo `3.1.1-beta.2`，公共源码 `97fc603d…`，详见 [协议基线](docs/PROTOCOL_BASELINE.md)
 - Markdown Profile `marqdo.md.v1`
-- Analysis revision 3（当前字段集合）与 CLI Tool revision 1
+- Analysis 身份 `marqdo.analysis`（无协议版本号）；实际消费
+  `marqdo.analysis.call_bindings`、`marqdo.analysis.document_ast`、
+  `marqdo.analysis.function_signature`
+- CLI Tool 身份 `marqdo.cli-tool`，manifest 使用 `requires.protocols`
 - Rust 1.89 或更新版本
-- Lint 版本 `0.2.0`
+- Lint 版本 `3.1.1-beta.1`
 
-旧核心、旧 Analysis 字段集合和旧 Tool manifest 都会被明确拒绝，没有兼容
-分支。
+旧核心、旧 Analysis 字段集合、携带 `schema_version` 的旧制品和旧 Tool manifest
+都会被明确拒绝，没有探测、双读或兼容分支。未知非关键分析扩展在 wrapper、
+身份与预算校验后跳过；未知关键扩展拒绝该 Analysis。
 
 ## 构建
 

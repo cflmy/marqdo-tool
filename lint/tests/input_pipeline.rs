@@ -10,7 +10,7 @@ use marqdo_lint::{
 use serde_json::json;
 
 #[test]
-fn saved_revision_three_artifact_is_typed_and_self_contained() {
+fn saved_current_artifact_is_typed_and_self_contained() {
     for stem in [
         "branches",
         "unicode",
@@ -21,8 +21,8 @@ fn saved_revision_three_artifact_is_typed_and_self_contained() {
         "loop-jumps",
     ] {
         let projection = projection(stem);
-        assert_eq!(projection.schema_version, 3);
         assert_eq!(projection.producer.markdown_profile, "marqdo.md.v1");
+        assert!(projection.raw.get("schema_version").is_none());
         let module = projection.entry_module().expect("entry module");
         assert_eq!(
             module
@@ -39,25 +39,33 @@ fn saved_revision_three_artifact_is_typed_and_self_contained() {
 }
 
 #[test]
-fn retired_same_revision_shape_is_rejected_with_regeneration_hint() {
+fn retired_field_set_is_rejected_with_regeneration_hint() {
     for field in ["source", "document", "anchors"] {
         let mut raw = analysis_value("branches");
         raw["modules"][0].as_object_mut().unwrap().remove(field);
         let error = ExecutionProjection::from_json(raw).unwrap_err();
-        assert!(error.contains("旧 revision 3"), "{error}");
+        assert!(error.contains("旧版 Analysis"), "{error}");
         assert!(error.contains("重新生成"), "{error}");
     }
 }
 
 #[test]
-fn schema_revision_unknown_or_v2_is_rejected_without_decoding() {
-    for version in [2, 4, 999] {
+fn retired_version_member_is_rejected_without_decoding() {
+    // A real retired artifact carries schema_version 3.
+    let error =
+        ExecutionProjection::from_bytes(&common::retired_analysis_bytes("branches")).unwrap_err();
+    assert!(error.contains("schema_version"), "{error}");
+    assert!(error.contains("退役"), "{error}");
+    assert!(error.contains("重新生成"), "{error}");
+
+    // Any reintroduced version member is invalid, never negotiated.
+    for version in [json!(3), json!(2), json!(4), json!("3")] {
         let mut raw = analysis_value("branches");
-        raw["schema_version"] = json!(version);
+        raw["schema_version"] = version;
         let error = ExecutionProjection::from_json(raw).unwrap_err();
-        assert!(error.contains("revision 3"), "{error}");
-        assert!(error.contains(&version.to_string()), "{error}");
+        assert!(error.contains("schema_version"), "{error}");
     }
+
     let mut raw = analysis_value("branches");
     raw["schema"] = json!("marqdo.analysis.old");
     assert!(ExecutionProjection::from_json(raw)

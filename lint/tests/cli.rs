@@ -348,7 +348,7 @@ fn t16_exec_emphasis_inside_prose_is_not_a_comment() {
 
 #[cfg(unix)]
 #[test]
-fn old_tool_manifest_is_rejected_and_new_manifest_requires_revision_one() {
+fn retired_and_unsupported_manifests_fail_closed() {
     let Some(core) = std::env::var_os("MARQDO_BIN") else {
         return;
     };
@@ -363,9 +363,11 @@ fn old_tool_manifest_is_rejected_and_new_manifest_requires_revision_one() {
     let manifest = bundle.join("tool.json");
     fs::write(&manifest, include_bytes!("../tool.json")).unwrap();
     let value: Value = serde_json::from_slice(&fs::read(&manifest).unwrap()).unwrap();
-    assert_eq!(value["requires"]["api_revision"], 1);
-    assert_eq!(value["requires"]["analysis"], 3);
-    assert!(value.get("compatibility").is_none());
+    assert!(value.get("schema_version").is_none());
+    assert!(value["requires"].get("api_revision").is_none());
+    assert!(value["requires"]["protocols"]
+        .get("marqdo.analysis")
+        .is_some());
     let marqdo = || {
         let mut command = Command::new(&core);
         command
@@ -373,13 +375,12 @@ fn old_tool_manifest_is_rejected_and_new_manifest_requires_revision_one() {
             .env_remove("MARQDO_BIN");
         command
     };
-    assert!(marqdo()
+    let install = marqdo()
         .args(["tool", "install"])
         .arg(&manifest)
         .output()
-        .unwrap()
-        .status
-        .success());
+        .unwrap();
+    assert!(install.status.success(), "{install:?}");
     assert!(marqdo()
         .args(["tool", "remove", "lint"])
         .output()
@@ -387,17 +388,9 @@ fn old_tool_manifest_is_rejected_and_new_manifest_requires_revision_one() {
         .status
         .success());
 
-    let old = value;
-    let mut object = old.as_object().unwrap().clone();
-    object.insert(
-        "compatibility".into(),
-        serde_json::json!({"marqdo": ">=3.0.0-rc.1,<4.0.0", "analysis": [2, 3]}),
-    );
-    fs::write(
-        &manifest,
-        serde_json::to_vec(&Value::Object(object)).unwrap(),
-    )
-    .unwrap();
+    let mut retired_member = value.clone();
+    retired_member["schema_version"] = serde_json::json!(1);
+    fs::write(&manifest, serde_json::to_vec(&retired_member).unwrap()).unwrap();
     let output = marqdo()
         .args(["tool", "install"])
         .arg(&manifest)
@@ -405,5 +398,33 @@ fn old_tool_manifest_is_rejected_and_new_manifest_requires_revision_one() {
         .unwrap();
     assert!(!output.status.success(), "{output:?}");
     let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(stderr.contains("compatibility"), "{stderr}");
+    assert!(stderr.contains("tool.manifest_retired_version"), "{stderr}");
+
+    let mut retired_requires = value.clone();
+    retired_requires["requires"] = serde_json::json!({"api_revision": 1, "analysis": 3});
+    fs::write(&manifest, serde_json::to_vec(&retired_requires).unwrap()).unwrap();
+    let output = marqdo()
+        .args(["tool", "install"])
+        .arg(&manifest)
+        .output()
+        .unwrap();
+    assert!(!output.status.success(), "{output:?}");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("tool.manifest_retired_version"), "{stderr}");
+
+    let mut missing_capability = value.clone();
+    missing_capability["requires"]["protocols"]["marqdo.analysis"]["features"] =
+        serde_json::json!(["marqdo.analysis.unknown_feature"]);
+    fs::write(&manifest, serde_json::to_vec(&missing_capability).unwrap()).unwrap();
+    let output = marqdo()
+        .args(["tool", "install"])
+        .arg(&manifest)
+        .output()
+        .unwrap();
+    assert!(!output.status.success(), "{output:?}");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("marqdo.analysis.unknown_feature"),
+        "{stderr}"
+    );
 }

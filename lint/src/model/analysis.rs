@@ -4,13 +4,14 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 
+use super::extensions::{reject_duplicate_keys, validate_extensions, Extensions};
 use super::{SourceSnapshot, Span};
 use crate::error::Result as LintResult;
 
 /// One actionable sentence attached to every protocol rejection.  Consumers are
 /// expected to fail closed; they must never try to repair an old artifact.
 pub(crate) const PROTOCOL_REGEN_HINT: &str =
-    "请用当前 marqdo CLI（>=3.0.0-rc.4）重新生成 Analysis，重新安装 marqdo-lint Tool，并重建 lint";
+    "请用当前 marqdo CLI 重新生成 Analysis（`marqdo check FILE --emit analysis.json`；当前合同无版本成员），重新安装 marqdo-lint Tool，并重建 lint";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -302,11 +303,12 @@ pub struct AnalysisDiagnostic {
     pub message: String,
     #[serde(default)]
     pub hints: Vec<String>,
+    #[serde(default, skip_serializing_if = "Extensions::is_empty")]
+    pub extensions: Extensions,
 }
 
 #[derive(Debug, Clone)]
 pub struct ExecutionProjection {
-    pub schema_version: u64,
     pub producer: Producer,
     pub project: AnalysisProject,
     pub modules: Vec<AnalysisModule>,
@@ -319,15 +321,19 @@ pub struct ExecutionProjection {
 struct Wire {
     #[serde(rename = "schema")]
     _schema: String,
-    schema_version: u64,
     producer: Producer,
     project: AnalysisProject,
     modules: Vec<AnalysisModule>,
     diagnostics: Vec<AnalysisDiagnostic>,
+    #[serde(default)]
+    extensions: Extensions,
 }
 
 impl ExecutionProjection {
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, String> {
+        // Reject duplicate object keys before serde_json collapses them. A
+        // repeated capability identity or core field is never "last wins".
+        reject_duplicate_keys(bytes)?;
         let raw: Value = serde_json::from_slice(bytes)
             .map_err(|error| format!("Analysis JSON 无效：{error}；{PROTOCOL_REGEN_HINT}"))?;
         Self::from_json(raw)
@@ -339,22 +345,18 @@ impl ExecutionProjection {
                 "Analysis schema 必须是 marqdo.analysis；{PROTOCOL_REGEN_HINT}"
             ));
         }
-        let revision = raw.get("schema_version").and_then(Value::as_u64);
-        if revision != Some(3) {
-            let actual = revision
-                .map(|value| value.to_string())
-                .unwrap_or_else(|| "缺失".into());
+        if raw.get("schema_version").is_some() {
             return Err(format!(
-                "不支持的 Analysis schema_version {actual}，只接受 revision 3；{PROTOCOL_REGEN_HINT}"
+                "Analysis 携带已退役的 schema_version 成员；当前 marqdo.analysis 合同不使用协议版本号，\
+                 旧制品不会被探测、双读或降级。{PROTOCOL_REGEN_HINT}"
             ));
         }
         reject_retired_module_shape(&raw)?;
         let wire: Wire = serde_json::from_value(raw.clone()).map_err(|error| {
-            format!("Analysis revision 3 字段不完整或类型错误：{error}；{PROTOCOL_REGEN_HINT}")
+            format!("Analysis 字段不完整、未知或类型错误：{error}；{PROTOCOL_REGEN_HINT}")
         })?;
         validate_projection(&wire)?;
         Ok(Self {
-            schema_version: wire.schema_version,
             producer: wire.producer,
             project: wire.project,
             modules: wire.modules,
@@ -375,9 +377,10 @@ impl ExecutionProjection {
     }
 }
 
-/// rc.3 and rc.4 both serialize `schema_version: 3`; the current boundary is
-/// identified by required fields, not by the revision number alone.  Detect the
-/// retired shape before serde can produce a generic "missing field" error.
+/// Earlier publication lines also serialized `schema_version: 3` but with an
+/// older field set. The current boundary is identified by its stable identity
+/// and required fields, not a revision number. Detect the retired shape before
+/// serde can produce a generic "missing field" error.
 fn reject_retired_module_shape(raw: &Value) -> Result<(), String> {
     let modules = raw
         .get("modules")
@@ -390,7 +393,7 @@ fn reject_retired_module_shape(raw: &Value) -> Result<(), String> {
         for field in ["source", "document", "anchors"] {
             if !object.contains_key(field) {
                 return Err(format!(
-                    "检测到旧 revision 3 制品（模块缺少 {field}）；同 revision 的旧字段集合不再接受，{PROTOCOL_REGEN_HINT}"
+                    "检测到旧版 Analysis 制品（模块缺少 {field}）；当前 marqdo.analysis 合同不接受该字段集合，{PROTOCOL_REGEN_HINT}"
                 ));
             }
         }
@@ -416,6 +419,10 @@ fn validate_projection(wire: &Wire) -> Result<(), String> {
         return Err("Analysis producer.markdown_profile 必须是 marqdo.md.v1".into());
     }
     validate_project(&wire.project)?;
+    validate_extensions("analysis", &wire.extensions)?;
+    for diagnostic in &wire.diagnostics {
+        validate_extensions("diagnostics[].extensions", &diagnostic.extensions)?;
+    }
     if wire.modules.is_empty() {
         return Err("Analysis.modules 不得为空".into());
     }

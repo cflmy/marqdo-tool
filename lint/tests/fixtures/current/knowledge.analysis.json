@@ -1,0 +1,308 @@
+{
+  "schema": "marqdo.analysis",
+  "producer": {
+    "name": "marqdo",
+    "version": "3.1.1-beta.2",
+    "markdown_profile": "marqdo.md.v1"
+  },
+  "project": {
+    "root_id": "sha256:3cdb7daa24f2c7cda11ed43c931de8f27e3508519c66148759308012ae78930a",
+    "identity_kind": "workspace_snapshot",
+    "entry_module_id": "root:default::knowledge.mq.md",
+    "lock_digest": "",
+    "manifest_digest": "",
+    "stdlib": {
+      "version": "3.1.0-beta.1",
+      "digest": "sha256:4e47b0ff4b1e17d252cc74f20837014298fed4831050d65ca0c69f9cbdac55e9",
+      "instance_id": "std:marqdo-stdlib@3.1.0-beta.1#4e47b0ff4b1e17d252cc74f20837014298fed4831050d65ca0c69f9cbdac55e9"
+    },
+    "extensions": []
+  },
+  "modules": [
+    {
+      "id": "root:default::knowledge.mq.md",
+      "package_instance_id": "root:default",
+      "relative_path": "knowledge.mq.md",
+      "source_digest": "342f1937f86ae7b4bfd917ad45b1438b6a6756ecba499b45da5d40e34af3ce5c",
+      "source": "## @knowledge 富文本\n\n这里的 **加粗**、*斜体* 与 `code` 都是惰性内容。\n\n| 名称 | 说明 |\n|---|---|\n| 表格 | 不参与叙述比例 |\n",
+      "document": {
+        "children": [
+          {
+            "children": [
+              {
+                "children": [],
+                "kind": "text",
+                "literal": "@knowledge 富文本",
+                "span": {
+                  "end": 23,
+                  "start": 3
+                }
+              }
+            ],
+            "kind": "heading",
+            "level": 2,
+            "setext": false,
+            "span": {
+              "end": 23,
+              "start": 0
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "kind": "text",
+                "literal": "这里的 ",
+                "span": {
+                  "end": 35,
+                  "start": 25
+                }
+              },
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "kind": "text",
+                    "literal": "加粗",
+                    "span": {
+                      "end": 43,
+                      "start": 37
+                    }
+                  }
+                ],
+                "kind": "strong",
+                "span": {
+                  "end": 45,
+                  "start": 35
+                }
+              },
+              {
+                "children": [],
+                "kind": "text",
+                "literal": "、",
+                "span": {
+                  "end": 48,
+                  "start": 45
+                }
+              },
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "kind": "text",
+                    "literal": "斜体",
+                    "span": {
+                      "end": 55,
+                      "start": 49
+                    }
+                  }
+                ],
+                "kind": "emph",
+                "span": {
+                  "end": 56,
+                  "start": 48
+                }
+              },
+              {
+                "children": [],
+                "kind": "text",
+                "literal": " 与 ",
+                "span": {
+                  "end": 61,
+                  "start": 56
+                }
+              },
+              {
+                "children": [],
+                "kind": "code",
+                "literal": "code",
+                "span": {
+                  "end": 67,
+                  "start": 61
+                },
+                "ticks": 1
+              },
+              {
+                "children": [],
+                "kind": "text",
+                "literal": " 都是惰性内容。",
+                "span": {
+                  "end": 89,
+                  "start": 67
+                }
+              }
+            ],
+            "kind": "paragraph",
+            "span": {
+              "end": 89,
+              "start": 25
+            }
+          },
+          {
+            "alignments": [
+              "none",
+              "none"
+            ],
+            "children": [
+              {
+                "children": [
+                  {
+                    "children": [
+                      {
+                        "children": [],
+                        "kind": "text",
+                        "literal": "名称",
+                        "span": {
+                          "end": 99,
+                          "start": 93
+                        }
+                      }
+                    ],
+                    "kind": "table_cell",
+                    "span": {
+                      "end": 100,
+                      "start": 92
+                    }
+                  },
+                  {
+                    "children": [
+                      {
+                        "children": [],
+                        "kind": "text",
+                        "literal": "说明",
+                        "span": {
+                          "end": 108,
+                          "start": 102
+                        }
+                      }
+                    ],
+                    "kind": "table_cell",
+                    "span": {
+                      "end": 109,
+                      "start": 101
+                    }
+                  }
+                ],
+                "header": true,
+                "kind": "table_row",
+                "span": {
+                  "end": 110,
+                  "start": 91
+                }
+              },
+              {
+                "children": [
+                  {
+                    "children": [
+                      {
+                        "children": [],
+                        "kind": "text",
+                        "literal": "表格",
+                        "span": {
+                          "end": 129,
+                          "start": 123
+                        }
+                      }
+                    ],
+                    "kind": "table_cell",
+                    "span": {
+                      "end": 130,
+                      "start": 122
+                    }
+                  },
+                  {
+                    "children": [
+                      {
+                        "children": [],
+                        "kind": "text",
+                        "literal": "不参与叙述比例",
+                        "span": {
+                          "end": 153,
+                          "start": 132
+                        }
+                      }
+                    ],
+                    "kind": "table_cell",
+                    "span": {
+                      "end": 154,
+                      "start": 131
+                    }
+                  }
+                ],
+                "header": false,
+                "kind": "table_row",
+                "span": {
+                  "end": 155,
+                  "start": 121
+                }
+              }
+            ],
+            "kind": "table",
+            "span": {
+              "end": 155,
+              "start": 91
+            }
+          }
+        ],
+        "kind": "document",
+        "span": {
+          "end": 156,
+          "start": 0
+        }
+      },
+      "units": [
+        {
+          "id": "root:default::knowledge.mq.md#",
+          "path": [],
+          "parent_id": null,
+          "kind": "root",
+          "name": "",
+          "level": 0,
+          "mode": "knowledge",
+          "mode_origin": "default",
+          "mode_source_unit_id": "root:default::knowledge.mq.md#",
+          "heading_span": null,
+          "span": {
+            "start": 0,
+            "end": 156
+          },
+          "function": null
+        },
+        {
+          "id": "root:default::knowledge.mq.md#富文本",
+          "path": [
+            "富文本"
+          ],
+          "parent_id": "root:default::knowledge.mq.md#",
+          "kind": "knowledge",
+          "name": "富文本",
+          "level": 2,
+          "mode": "knowledge",
+          "mode_origin": "explicit",
+          "mode_source_unit_id": "root:default::knowledge.mq.md#富文本",
+          "heading_span": {
+            "start": 0,
+            "end": 23
+          },
+          "span": {
+            "start": 0,
+            "end": 156
+          },
+          "function": null
+        }
+      ],
+      "anchors": [
+        {
+          "anchor": "富文本",
+          "unit_id": "root:default::knowledge.mq.md#富文本"
+        }
+      ],
+      "functions": [],
+      "imports": [],
+      "references": [],
+      "calls": [],
+      "resources": []
+    }
+  ],
+  "diagnostics": []
+}

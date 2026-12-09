@@ -1,6 +1,22 @@
 # Changelog
 
+## 3.1.1-beta.1
+
+### Changed
+
+- 适配 CLI `3.1.1-beta.2` 的无版本公共协议（ADR-0077）：Analysis 只接受
+  `schema: "marqdo.analysis"`，删除 `schema_version` 读取与 revision 分支。
+- `tool.json` 改为 `requires.protocols`，只声明 `marqdo.analysis` 的
+  `call_bindings`、`document_ast`、`function_signature` 能力；删除
+  `schema_version`、`api_revision` 与 `analysis` 成员。
+- 携带 `schema_version` 的旧制品被明确拒绝并提示用当前 CLI 重新生成；没有
+  探测、双读或 fallback。
+- 新增 Analysis 根与诊断扩展的 wrapper、能力身份、关键性、重复键与预算校验。
+- Analysis fixture 由固定 `3.1.1-beta.2` CLI 真实生成；rc.4 fixture 降为
+  旧制品拒绝负例。
+
 ## 0.2.0
+
 
 ### Changed
 

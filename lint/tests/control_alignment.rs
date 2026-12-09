@@ -168,7 +168,7 @@ fn separate_else_and_if_payloads_open_nested_groups() {
 #[test]
 fn saved_artifact_has_one_analysis_revision() {
     let projection = ExecutionProjection::from_json(common::analysis_value("multi-arm")).unwrap();
-    assert_eq!(projection.schema_version, 3);
+    assert!(projection.raw.get("schema_version").is_none());
     assert_eq!(projection.modules[0].functions[0].effects, vec!["unknown"]);
     assert_eq!(
         projection.modules[0].units[0].kind,

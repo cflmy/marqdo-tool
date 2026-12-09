@@ -295,8 +295,7 @@ mod tests {
         }
         json!({
             "schema": "marqdo.analysis",
-            "schema_version": 3,
-            "producer": {"name": "marqdo", "version": "3.0.0-rc.6", "markdown_profile": "marqdo.md.v1"},
+            "producer": {"name": "marqdo", "version": "3.1.1-beta.2", "markdown_profile": "marqdo.md.v1"},
             "project": {
                 "root_id": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
                 "identity_kind": "workspace_snapshot",

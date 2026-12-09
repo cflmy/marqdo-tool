@@ -1,0 +1,304 @@
+{
+  "schema": "marqdo.analysis",
+  "producer": {
+    "name": "marqdo",
+    "version": "3.1.1-beta.2",
+    "markdown_profile": "marqdo.md.v1"
+  },
+  "project": {
+    "root_id": "sha256:6bc3c991a61f2f39ae5c8a58f02c1d860b6bcc3d9df547a3b24ff61bcb47f072",
+    "identity_kind": "workspace_snapshot",
+    "entry_module_id": "root:default::unicode.mq.md",
+    "lock_digest": "",
+    "manifest_digest": "",
+    "stdlib": {
+      "version": "3.1.0-beta.1",
+      "digest": "sha256:4e47b0ff4b1e17d252cc74f20837014298fed4831050d65ca0c69f9cbdac55e9",
+      "instance_id": "std:marqdo-stdlib@3.1.0-beta.1#4e47b0ff4b1e17d252cc74f20837014298fed4831050d65ca0c69f9cbdac55e9"
+    },
+    "extensions": []
+  },
+  "modules": [
+    {
+      "id": "root:default::unicode.mq.md",
+      "package_instance_id": "root:default",
+      "relative_path": "unicode.mq.md",
+      "source_digest": "07464d28973b2a7ed9e1d96ed689104239bb61863c90922d74a9f230e73b1bee",
+      "source": "## @exec 多字节😀\n\n中文说明与 emoji 😀 用于验证精确位置。\n\n`params(x: Int)`\n\n**结果 = x + 1**\n\n返回整数结果。\n\n*return 结果*\n",
+      "document": {
+        "children": [
+          {
+            "children": [
+              {
+                "children": [],
+                "kind": "text",
+                "literal": "@exec 多字节😀",
+                "span": {
+                  "end": 22,
+                  "start": 3
+                }
+              }
+            ],
+            "kind": "heading",
+            "level": 2,
+            "setext": false,
+            "span": {
+              "end": 22,
+              "start": 0
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "kind": "text",
+                "literal": "中文说明与 emoji 😀 用于验证精确位置。",
+                "span": {
+                  "end": 78,
+                  "start": 24
+                }
+              }
+            ],
+            "kind": "paragraph",
+            "span": {
+              "end": 78,
+              "start": 24
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "kind": "code",
+                "literal": "params(x: Int)",
+                "span": {
+                  "end": 96,
+                  "start": 80
+                },
+                "ticks": 1
+              }
+            ],
+            "kind": "paragraph",
+            "span": {
+              "end": 96,
+              "start": 80
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "kind": "text",
+                    "literal": "结果 = x + 1",
+                    "span": {
+                      "end": 114,
+                      "start": 100
+                    }
+                  }
+                ],
+                "kind": "strong",
+                "span": {
+                  "end": 116,
+                  "start": 98
+                }
+              }
+            ],
+            "kind": "paragraph",
+            "span": {
+              "end": 116,
+              "start": 98
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "kind": "text",
+                "literal": "返回整数结果。",
+                "span": {
+                  "end": 139,
+                  "start": 118
+                }
+              }
+            ],
+            "kind": "paragraph",
+            "span": {
+              "end": 139,
+              "start": 118
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "kind": "text",
+                    "literal": "return 结果",
+                    "span": {
+                      "end": 155,
+                      "start": 142
+                    }
+                  }
+                ],
+                "kind": "emph",
+                "span": {
+                  "end": 156,
+                  "start": 141
+                }
+              }
+            ],
+            "kind": "paragraph",
+            "span": {
+              "end": 156,
+              "start": 141
+            }
+          }
+        ],
+        "kind": "document",
+        "span": {
+          "end": 157,
+          "start": 0
+        }
+      },
+      "units": [
+        {
+          "id": "root:default::unicode.mq.md#",
+          "path": [],
+          "parent_id": null,
+          "kind": "root",
+          "name": "",
+          "level": 0,
+          "mode": "knowledge",
+          "mode_origin": "default",
+          "mode_source_unit_id": "root:default::unicode.mq.md#",
+          "heading_span": null,
+          "span": {
+            "start": 0,
+            "end": 157
+          },
+          "function": null
+        },
+        {
+          "id": "root:default::unicode.mq.md#多字节😀",
+          "path": [
+            "多字节😀"
+          ],
+          "parent_id": "root:default::unicode.mq.md#",
+          "kind": "function",
+          "name": "多字节😀",
+          "level": 2,
+          "mode": "exec",
+          "mode_origin": "explicit",
+          "mode_source_unit_id": "root:default::unicode.mq.md#多字节😀",
+          "heading_span": {
+            "start": 0,
+            "end": 22
+          },
+          "span": {
+            "start": 0,
+            "end": 157
+          },
+          "function": "root:default::unicode.mq.md::多字节😀"
+        }
+      ],
+      "anchors": [
+        {
+          "anchor": "多字节",
+          "unit_id": "root:default::unicode.mq.md#多字节😀"
+        }
+      ],
+      "functions": [
+        {
+          "id": "root:default::unicode.mq.md::多字节😀",
+          "unit_id": "root:default::unicode.mq.md#多字节😀",
+          "local_name": "多字节😀",
+          "namespace": null,
+          "span": {
+            "start": 0,
+            "end": 156
+          },
+          "heading_span": {
+            "start": 0,
+            "end": 22
+          },
+          "signature": {
+            "kind": "explicit",
+            "params": [
+              {
+                "name": "x",
+                "required": true,
+                "type": "Int",
+                "default": null,
+                "span": {
+                  "start": 87,
+                  "end": 93
+                }
+              }
+            ]
+          },
+          "effects": [
+            "unknown"
+          ],
+          "body": [
+            {
+              "kind": "assign",
+              "span": {
+                "end": 116,
+                "start": 98
+              },
+              "target": "结果",
+              "value": {
+                "kind": "binary",
+                "left": {
+                  "kind": "variable",
+                  "name": "x",
+                  "span": {
+                    "end": 110,
+                    "start": 109
+                  }
+                },
+                "op": "add",
+                "right": {
+                  "kind": "literal",
+                  "span": {
+                    "end": 0,
+                    "start": 0
+                  },
+                  "type": "int",
+                  "value": "1"
+                },
+                "span": {
+                  "end": 114,
+                  "start": 109
+                }
+              }
+            },
+            {
+              "kind": "return",
+              "span": {
+                "end": 156,
+                "start": 141
+              },
+              "value": {
+                "kind": "variable",
+                "name": "结果",
+                "span": {
+                  "end": 155,
+                  "start": 149
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "imports": [],
+      "references": [],
+      "calls": [],
+      "resources": []
+    }
+  ],
+  "diagnostics": []
+}

@@ -8,7 +8,7 @@
 - catalog ID：`lint`；父级：根；角色：tool；状态：active。
 - 职责/本仓拥有：面向 `.mq.md` 的静态阅读质量检查与显式修复建议
 - 本仓不拥有：Markdown/语言 parser、CLI 核心、修复跨仓源码
-- 权威输入/合同：一次 `check --emit` 的公开 Analysis 3（`modules[].document/source`）
+- 权威输入/合同：一次 `check --emit` 的当前无版本 `marqdo.analysis`（`modules[].document/source`）
 
 ## 2. 必做 / 禁止
 
@@ -27,7 +27,7 @@
 ## 3. 构建、测试与证据
 
 - CI/验收入口：`scripts/package-tool.sh`（非交互、失败非零、不打印秘密、只写声明输出；构建与发布权限分离）。
-- 输入与依赖：一次 `check --emit` 的公开 Analysis 3（`modules[].document/source`）
+- 输入与依赖：一次 `check --emit` 的当前无版本 `marqdo.analysis`（`modules[].document/source`）
 - 交付：Tool bundle + `tool.json` 与安装/运行/卸载证据
 - 证据：候选 SHA、依赖/制品 SHA-256、平台/工具链、命令与退出码、日志位置、测试范围；FAIL/UNVERIFIED 不得写成 PASS。
 

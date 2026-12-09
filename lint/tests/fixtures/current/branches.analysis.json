@@ -1,0 +1,597 @@
+{
+  "schema": "marqdo.analysis",
+  "producer": {
+    "name": "marqdo",
+    "version": "3.1.1-beta.2",
+    "markdown_profile": "marqdo.md.v1"
+  },
+  "project": {
+    "root_id": "sha256:9dbd8404c6a0bf58390c673052d0076cfcb787646c0ffdb27a30837ef142273d",
+    "identity_kind": "workspace_snapshot",
+    "entry_module_id": "root:default::branches.mq.md",
+    "lock_digest": "",
+    "manifest_digest": "",
+    "stdlib": {
+      "version": "3.1.0-beta.1",
+      "digest": "sha256:4e47b0ff4b1e17d252cc74f20837014298fed4831050d65ca0c69f9cbdac55e9",
+      "instance_id": "std:marqdo-stdlib@3.1.0-beta.1#4e47b0ff4b1e17d252cc74f20837014298fed4831050d65ca0c69f9cbdac55e9"
+    },
+    "extensions": []
+  },
+  "modules": [
+    {
+      "id": "root:default::branches.mq.md",
+      "package_instance_id": "root:default",
+      "relative_path": "branches.mq.md",
+      "source_digest": "dcc2c9869c5f2a53cff5a2c479e67143b9b0617ffe0b605bf920a7322d85aa3f",
+      "source": "# @knowledge 协议样例\n\n## @exec 判断正负\n\n根据整数是否为正返回一或零，结果没有单位。\n\n`params(x: Int)`\n\n**结果 = 0**\n\n1. `if x > 0`：正数返回一。\n\n   **结果 = 1**\n\n2. `else`：零和负数返回零。\n\n   **结果 = 0**\n\n`end`\n\n返回整数结果。\n\n*return 结果*\n",
+      "document": {
+        "children": [
+          {
+            "children": [
+              {
+                "children": [],
+                "kind": "text",
+                "literal": "@knowledge 协议样例",
+                "span": {
+                  "end": 25,
+                  "start": 2
+                }
+              }
+            ],
+            "kind": "heading",
+            "level": 1,
+            "setext": false,
+            "span": {
+              "end": 25,
+              "start": 0
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "kind": "text",
+                "literal": "@exec 判断正负",
+                "span": {
+                  "end": 48,
+                  "start": 30
+                }
+              }
+            ],
+            "kind": "heading",
+            "level": 2,
+            "setext": false,
+            "span": {
+              "end": 48,
+              "start": 27
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "kind": "text",
+                "literal": "根据整数是否为正返回一或零，结果没有单位。",
+                "span": {
+                  "end": 113,
+                  "start": 50
+                }
+              }
+            ],
+            "kind": "paragraph",
+            "span": {
+              "end": 113,
+              "start": 50
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "kind": "code",
+                "literal": "params(x: Int)",
+                "span": {
+                  "end": 131,
+                  "start": 115
+                },
+                "ticks": 1
+              }
+            ],
+            "kind": "paragraph",
+            "span": {
+              "end": 131,
+              "start": 115
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "kind": "text",
+                    "literal": "结果 = 0",
+                    "span": {
+                      "end": 145,
+                      "start": 135
+                    }
+                  }
+                ],
+                "kind": "strong",
+                "span": {
+                  "end": 147,
+                  "start": 133
+                }
+              }
+            ],
+            "kind": "paragraph",
+            "span": {
+              "end": 147,
+              "start": 133
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [
+                  {
+                    "children": [
+                      {
+                        "children": [],
+                        "kind": "code",
+                        "literal": "if x > 0",
+                        "span": {
+                          "end": 162,
+                          "start": 152
+                        },
+                        "ticks": 1
+                      },
+                      {
+                        "children": [],
+                        "kind": "text",
+                        "literal": "：正数返回一。",
+                        "span": {
+                          "end": 183,
+                          "start": 162
+                        }
+                      }
+                    ],
+                    "kind": "paragraph",
+                    "span": {
+                      "end": 183,
+                      "start": 152
+                    }
+                  },
+                  {
+                    "children": [
+                      {
+                        "children": [
+                          {
+                            "children": [],
+                            "kind": "text",
+                            "literal": "结果 = 1",
+                            "span": {
+                              "end": 200,
+                              "start": 190
+                            }
+                          }
+                        ],
+                        "kind": "strong",
+                        "span": {
+                          "end": 202,
+                          "start": 188
+                        }
+                      }
+                    ],
+                    "kind": "paragraph",
+                    "span": {
+                      "end": 202,
+                      "start": 188
+                    }
+                  }
+                ],
+                "kind": "item",
+                "span": {
+                  "end": 202,
+                  "start": 149
+                },
+                "task": null
+              },
+              {
+                "children": [
+                  {
+                    "children": [
+                      {
+                        "children": [],
+                        "kind": "code",
+                        "literal": "else",
+                        "span": {
+                          "end": 213,
+                          "start": 207
+                        },
+                        "ticks": 1
+                      },
+                      {
+                        "children": [],
+                        "kind": "text",
+                        "literal": "：零和负数返回零。",
+                        "span": {
+                          "end": 240,
+                          "start": 213
+                        }
+                      }
+                    ],
+                    "kind": "paragraph",
+                    "span": {
+                      "end": 240,
+                      "start": 207
+                    }
+                  },
+                  {
+                    "children": [
+                      {
+                        "children": [
+                          {
+                            "children": [],
+                            "kind": "text",
+                            "literal": "结果 = 0",
+                            "span": {
+                              "end": 257,
+                              "start": 247
+                            }
+                          }
+                        ],
+                        "kind": "strong",
+                        "span": {
+                          "end": 259,
+                          "start": 245
+                        }
+                      }
+                    ],
+                    "kind": "paragraph",
+                    "span": {
+                      "end": 259,
+                      "start": 245
+                    }
+                  }
+                ],
+                "kind": "item",
+                "span": {
+                  "end": 259,
+                  "start": 204
+                },
+                "task": null
+              }
+            ],
+            "kind": "list",
+            "ordered": true,
+            "span": {
+              "end": 259,
+              "start": 149
+            },
+            "start": 1,
+            "tight": false
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "kind": "code",
+                "literal": "end",
+                "span": {
+                  "end": 266,
+                  "start": 261
+                },
+                "ticks": 1
+              }
+            ],
+            "kind": "paragraph",
+            "span": {
+              "end": 266,
+              "start": 261
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "kind": "text",
+                "literal": "返回整数结果。",
+                "span": {
+                  "end": 289,
+                  "start": 268
+                }
+              }
+            ],
+            "kind": "paragraph",
+            "span": {
+              "end": 289,
+              "start": 268
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "kind": "text",
+                    "literal": "return 结果",
+                    "span": {
+                      "end": 305,
+                      "start": 292
+                    }
+                  }
+                ],
+                "kind": "emph",
+                "span": {
+                  "end": 306,
+                  "start": 291
+                }
+              }
+            ],
+            "kind": "paragraph",
+            "span": {
+              "end": 306,
+              "start": 291
+            }
+          }
+        ],
+        "kind": "document",
+        "span": {
+          "end": 307,
+          "start": 0
+        }
+      },
+      "units": [
+        {
+          "id": "root:default::branches.mq.md#",
+          "path": [],
+          "parent_id": null,
+          "kind": "root",
+          "name": "",
+          "level": 0,
+          "mode": "knowledge",
+          "mode_origin": "default",
+          "mode_source_unit_id": "root:default::branches.mq.md#",
+          "heading_span": null,
+          "span": {
+            "start": 0,
+            "end": 307
+          },
+          "function": null
+        },
+        {
+          "id": "root:default::branches.mq.md#协议样例",
+          "path": [
+            "协议样例"
+          ],
+          "parent_id": "root:default::branches.mq.md#",
+          "kind": "namespace",
+          "name": "协议样例",
+          "level": 1,
+          "mode": "knowledge",
+          "mode_origin": "explicit",
+          "mode_source_unit_id": "root:default::branches.mq.md#协议样例",
+          "heading_span": {
+            "start": 0,
+            "end": 25
+          },
+          "span": {
+            "start": 0,
+            "end": 307
+          },
+          "function": null
+        },
+        {
+          "id": "root:default::branches.mq.md#协议样例/判断正负",
+          "path": [
+            "协议样例",
+            "判断正负"
+          ],
+          "parent_id": "root:default::branches.mq.md#协议样例",
+          "kind": "function",
+          "name": "判断正负",
+          "level": 2,
+          "mode": "exec",
+          "mode_origin": "explicit",
+          "mode_source_unit_id": "root:default::branches.mq.md#协议样例/判断正负",
+          "heading_span": {
+            "start": 27,
+            "end": 48
+          },
+          "span": {
+            "start": 27,
+            "end": 307
+          },
+          "function": "root:default::branches.mq.md::协议样例.判断正负"
+        }
+      ],
+      "anchors": [
+        {
+          "anchor": "判断正负",
+          "unit_id": "root:default::branches.mq.md#协议样例/判断正负"
+        },
+        {
+          "anchor": "协议样例",
+          "unit_id": "root:default::branches.mq.md#协议样例"
+        }
+      ],
+      "functions": [
+        {
+          "id": "root:default::branches.mq.md::协议样例.判断正负",
+          "unit_id": "root:default::branches.mq.md#协议样例/判断正负",
+          "local_name": "判断正负",
+          "namespace": "协议样例",
+          "span": {
+            "start": 27,
+            "end": 306
+          },
+          "heading_span": {
+            "start": 27,
+            "end": 48
+          },
+          "signature": {
+            "kind": "explicit",
+            "params": [
+              {
+                "name": "x",
+                "required": true,
+                "type": "Int",
+                "default": null,
+                "span": {
+                  "start": 122,
+                  "end": 128
+                }
+              }
+            ]
+          },
+          "effects": [
+            "unknown"
+          ],
+          "body": [
+            {
+              "kind": "assign",
+              "span": {
+                "end": 147,
+                "start": 133
+              },
+              "target": "结果",
+              "value": {
+                "kind": "literal",
+                "span": {
+                  "end": 0,
+                  "start": 0
+                },
+                "type": "int",
+                "value": "0"
+              }
+            },
+            {
+              "arms": [
+                {
+                  "body": [
+                    {
+                      "kind": "assign",
+                      "span": {
+                        "end": 202,
+                        "start": 188
+                      },
+                      "target": "结果",
+                      "value": {
+                        "kind": "literal",
+                        "span": {
+                          "end": 0,
+                          "start": 0
+                        },
+                        "type": "int",
+                        "value": "1"
+                      }
+                    }
+                  ],
+                  "condition": {
+                    "kind": "binary",
+                    "left": {
+                      "kind": "variable",
+                      "name": "x",
+                      "span": {
+                        "end": 157,
+                        "start": 156
+                      }
+                    },
+                    "op": "gt",
+                    "right": {
+                      "kind": "literal",
+                      "span": {
+                        "end": 0,
+                        "start": 0
+                      },
+                      "type": "int",
+                      "value": "0"
+                    },
+                    "span": {
+                      "end": 161,
+                      "start": 156
+                    }
+                  },
+                  "condition_span": {
+                    "end": 162,
+                    "start": 152
+                  },
+                  "span": {
+                    "end": 162,
+                    "start": 152
+                  }
+                },
+                {
+                  "body": [
+                    {
+                      "kind": "assign",
+                      "span": {
+                        "end": 259,
+                        "start": 245
+                      },
+                      "target": "结果",
+                      "value": {
+                        "kind": "literal",
+                        "span": {
+                          "end": 0,
+                          "start": 0
+                        },
+                        "type": "int",
+                        "value": "0"
+                      }
+                    }
+                  ],
+                  "condition": {
+                    "kind": "literal",
+                    "span": {
+                      "end": 0,
+                      "start": 0
+                    },
+                    "type": "bool",
+                    "value": true
+                  },
+                  "condition_span": {
+                    "end": 213,
+                    "start": 207
+                  },
+                  "span": {
+                    "end": 213,
+                    "start": 207
+                  }
+                }
+              ],
+              "kind": "branch",
+              "span": {
+                "end": 162,
+                "start": 152
+              }
+            },
+            {
+              "kind": "return",
+              "span": {
+                "end": 306,
+                "start": 291
+              },
+              "value": {
+                "kind": "variable",
+                "name": "结果",
+                "span": {
+                  "end": 305,
+                  "start": 299
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "imports": [],
+      "references": [],
+      "calls": [],
+      "resources": []
+    }
+  ],
+  "diagnostics": []
+}
