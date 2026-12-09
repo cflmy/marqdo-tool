@@ -1573,6 +1573,9 @@ mod tests {
     fn extensions_are_bounded_and_unknown_critical_is_rejected() {
         let dir = std::env::temp_dir().join(format!("marqdo-prove-ext-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
+        // Canonicalize so Windows 8.3 short temp paths and their long form are
+        // the same controlled root; otherwise the module appears to escape it.
+        let dir = std::fs::canonicalize(&dir).unwrap();
         let entry = dir.join("index.mq.md");
         std::fs::write(&entry, "# 标题\n").unwrap();
         let mut value: serde_json::Value =
