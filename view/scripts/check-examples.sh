@@ -37,11 +37,11 @@ import json
 for name in ("welcome", "branch-loop", "function-params", "knowledge-only", "unsafe-side-effect", "circle-area"):
     artifact = json.load(open(f"analysis-{name}.mq.md.json"))
     assert artifact["schema"] == "marqdo.analysis", artifact["schema"]
-    assert artifact["schema_version"] == 3, artifact["schema_version"]
+    assert "schema_version" not in artifact, "retired protocol version member"
     assert artifact["modules"] and artifact["modules"][0]["source"], name
     assert artifact["modules"][0]["document"], name
     assert artifact["project"]["entry_module_id"], name
-print("Analysis v3: PASS (schema_version 3, exact source/document/entry present)")
+print("Analysis: PASS (versionless marqdo.analysis, exact source/document/entry present)")
 PY
 
 echo "==> call function-params.double(n=5) -> 10 via Observation v1"
@@ -49,12 +49,12 @@ echo "==> call function-params.double(n=5) -> 10 via Observation v1"
 python3 - <<'PY'
 import json
 snapshot = json.load(open("call.json"))
-assert snapshot["schema"] == "marqdo.observation" and snapshot["schema_version"] == 1
+assert snapshot["schema"] == "marqdo.observation" and "schema_version" not in snapshot
 assert snapshot["run"]["status"] == "ok", snapshot["run"]
 terminal = snapshot["events"][-1]
 assert terminal["kind"] == "run.completed", terminal
 assert terminal["payload"]["value"] == {"type": "int", "decimal": "10"}, terminal["payload"]
-print("call double(5): PASS (Observation v1, Int 10)")
+print("call double(5): PASS (versionless Observation, Int 10)")
 PY
 
 echo "==> call circle_area with real Float inputs and independent run IDs"

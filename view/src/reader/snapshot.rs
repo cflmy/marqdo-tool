@@ -17,14 +17,13 @@ pub struct SnapshotSource {
     pub lock_digest: Option<String>,
 }
 
-/// Exact contract revisions this overlay was produced against. There is no
-/// range negotiation: View only consumes Analysis 3 + Observation 1 + CLI Tool
-/// API revision 1.
+/// Stable public protocol identities this overlay was produced against. There
+/// is no protocol version and no range negotiation.
 #[derive(Serialize)]
 pub struct SnapshotContracts {
-    pub api_revision: u32,
-    pub analysis: u32,
-    pub observation: u32,
+    pub cli_tool: String,
+    pub analysis: String,
+    pub observation: String,
 }
 
 #[derive(Serialize)]

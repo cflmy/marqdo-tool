@@ -80,7 +80,7 @@ dir="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 } >> "$dir/argv.txt"
 case "$1" in
   --version)
-    if [ -f "$dir/version" ]; then cat "$dir/version"; else printf 'marqdo 3.0.0-rc.4\n'; fi
+    if [ -f "$dir/version" ]; then cat "$dir/version"; else printf 'marqdo 3.1.1-beta.2\n'; fi
     exit 0
     ;;
   check)
@@ -204,18 +204,25 @@ pub fn run_view(args: &[&str], cwd: &Path, envs: &[(&str, Option<&str>)]) -> Out
     command.output().expect("run marqdo-view")
 }
 
-/// Minimal valid Analysis v3 JSON for a single module, with a caller-provided
-/// schema version. The root document/unit spans cover the exact source.
-pub fn minimal_analysis(relative_path: &str, source: &str, schema_version: u32) -> String {
+/// A retired versioned artifact, kept only as a fail-closed negative.
+pub fn retired_analysis(relative_path: &str, source: &str, version: u32) -> String {
+    let mut value: serde_json::Value =
+        serde_json::from_str(&minimal_analysis(relative_path, source)).unwrap();
+    value["schema_version"] = serde_json::json!(version);
+    serde_json::to_string(&value).unwrap()
+}
+
+/// Minimal valid current Analysis JSON for a single module. The root
+/// document/unit spans cover the exact source.
+pub fn minimal_analysis(relative_path: &str, source: &str) -> String {
     let digest = sha256_hex(source.as_bytes());
     let module_id = format!("root:fixture@0.1.0::{relative_path}");
     let len = source.len() as u64;
     serde_json::json!({
         "schema": "marqdo.analysis",
-        "schema_version": schema_version,
         "producer": {
             "name": "marqdo",
-            "version": "3.0.0-rc.4",
+            "version": "3.1.1-beta.2",
             "markdown_profile": "marqdo.md.v1"
         },
         "project": {

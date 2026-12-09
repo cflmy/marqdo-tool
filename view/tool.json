@@ -1,13 +1,19 @@
 {
   "schema": "marqdo.cli-tool",
-  "schema_version": 1,
   "name": "marqdo-view",
-  "version": "3.1.0-beta.1",
+  "version": "3.1.1-beta.1",
   "command": "view",
   "entrypoint": "bin/marqdo-view",
   "requires": {
-    "api_revision": 1,
-    "analysis": 3,
-    "observation": 1
+    "protocols": {
+      "marqdo.analysis": {
+        "features": [
+          "marqdo.analysis.call_bindings",
+          "marqdo.analysis.document_ast",
+          "marqdo.analysis.function_signature"
+        ]
+      },
+      "marqdo.observation": {}
+    }
   }
 }

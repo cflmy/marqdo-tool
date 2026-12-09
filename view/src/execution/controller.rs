@@ -25,7 +25,6 @@ use crate::execution::request::{self, payload_digest, ExecutionPlan, ExecutionTa
 use crate::protocol::observation_v1::{
     self, ObservationDecoder, RunDisplayState, RunProjection, RunValue,
 };
-use crate::protocol::tool_v1;
 use crate::reader::assemble::{DocumentService, StaticDocument};
 use crate::reader::result_value::render_result_value;
 use crate::reader::source::{sha256_hex, sha256_prefixed};
@@ -837,7 +836,7 @@ fn unavailable_result(
     result["success"] = serde_json::json!(false);
     result["command"] = serde_json::json!(command_for(plan));
     result["observation_status"] = serde_json::json!(observation_status);
-    result["observation_protocol"] = serde_json::json!(tool_v1::OBSERVATION_REVISION);
+    result["observation_protocol"] = serde_json::json!("marqdo.observation");
     result["observation_truncated"] = serde_json::json!(false);
     result["capture_level"] = serde_json::json!("");
     result["core_run_id"] = serde_json::Value::Null;
@@ -1100,7 +1099,7 @@ fn observation_result(
     result["started_unix_ms"] = serde_json::json!(projection.started_unix_ms);
     result["capture_level"] = serde_json::json!(projection.capture_level);
     result["observation_status"] = serde_json::json!(observation_status);
-    result["observation_protocol"] = serde_json::json!(tool_v1::OBSERVATION_REVISION);
+    result["observation_protocol"] = serde_json::json!("marqdo.observation");
     result["observation_truncated"] = serde_json::json!(projection.truncated.is_some());
     result["source_verified"] = serde_json::json!(projection.source_verified);
     result["output_complete"] = serde_json::json!(output_is_complete(projection));

@@ -157,7 +157,6 @@ pub use crate::scratch::ScratchDir;
 #[derive(Debug, Clone)]
 pub struct CoreClient {
     bin: PathBuf,
-    api_revision: Option<String>,
 }
 
 impl CoreClient {
@@ -173,33 +172,21 @@ impl CoreClient {
     /// revision expectation. Useful for `--marqdo-bin` and integration tests.
     pub fn with_bin(bin: impl Into<PathBuf>) -> ViewResult<Self> {
         let bin = validate_bin(&bin.into(), "core binary")?;
-        let api_revision = std::env::var(tool_v1::ENV_MARQDO_API_REVISION).ok();
-        tool_v1::validate_api_revision_env(api_revision.as_deref())?;
-        Ok(Self { bin, api_revision })
+        Ok(Self { bin })
     }
 
     /// Test-only constructor with no injected environment expectation.
     #[cfg(test)]
     pub fn for_test(bin: impl Into<PathBuf>) -> Self {
-        Self {
-            bin: bin.into(),
-            api_revision: None,
-        }
+        Self { bin: bin.into() }
     }
 
     pub fn bin(&self) -> &Path {
         &self.bin
     }
 
-    pub fn api_revision(&self) -> Option<&str> {
-        self.api_revision.as_deref()
-    }
-
-    /// Run `--version`, validate the product range and the injected API
-    /// revision. A missing Development-mode environment is allowed; an
-    /// unknown revision is a hard error.
+    /// Run `--version` and validate the product range.
     pub fn negotiate(&self) -> ViewResult<CoreVersion> {
-        tool_v1::validate_api_revision_env(self.api_revision.as_deref())?;
         let output = self.execute(
             &[OsString::from("--version")],
             &std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")),
@@ -575,11 +562,9 @@ pub fn verify_command(opts: &RuntimeOpts, args: &VerifyArgs) -> ViewResult<i32> 
             "core": {
                 "version": core_version.version.to_string(),
                 "supported_range": tool_v1::PRODUCT_RANGE,
-                "api_revision": tool_v1::API_REVISION,
             },
             "analysis": {
-                "schema": "marqdo.analysis",
-                "schema_version": projection.schema_version,
+                "schema": projection.analysis_schema,
                 "digest": projection.analysis_digest,
                 "producer_version": projection.producer_version,
                 "markdown_profile": projection.markdown_profile,
@@ -587,10 +572,7 @@ pub fn verify_command(opts: &RuntimeOpts, args: &VerifyArgs) -> ViewResult<i32> 
                 "units": projection.units.len(),
                 "references": projection.references.len(),
                 "diagnostics": projection.diagnostics.len(),
-                "requires": {
-                    "analysis": tool_v1::ANALYSIS_REVISION,
-                    "observation": tool_v1::OBSERVATION_REVISION,
-                },
+                "protocols": ["marqdo.analysis", "marqdo.observation"],
             },
             "project": {
                 "root_id": projection.project_root_id,
@@ -617,10 +599,9 @@ pub fn verify_command(opts: &RuntimeOpts, args: &VerifyArgs) -> ViewResult<i32> 
         );
     } else {
         println!(
-            "core: marqdo {} (supported {}, api revision {})",
+            "core: marqdo {} (supported {})",
             core_version.version,
-            tool_v1::PRODUCT_RANGE,
-            tool_v1::API_REVISION
+            tool_v1::PRODUCT_RANGE
         );
         println!(
             "project: {} ({})",
@@ -628,8 +609,8 @@ pub fn verify_command(opts: &RuntimeOpts, args: &VerifyArgs) -> ViewResult<i32> 
         );
         println!("document: {entry}");
         println!(
-            "analysis: schema=marqdo.analysis v{} modules={} functions={} references={} digest={}",
-            projection.schema_version,
+            "analysis: schema={} modules={} functions={} references={} digest={}",
+            projection.analysis_schema,
             projection.modules.len(),
             projection.functions.len(),
             projection.references.len(),

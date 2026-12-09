@@ -76,7 +76,7 @@ assert terminal is not None, "no terminal SSE event"
 assert terminal["state"] == "succeeded", terminal
 assert terminal["result"]["success"] is True, terminal["result"]
 assert terminal["result"]["observation_status"] == "verified", terminal["result"]
-assert terminal["result"]["observation_protocol"] == 1, terminal["result"]
+assert terminal["result"]["observation_protocol"] == "marqdo.observation", terminal["result"]
 assert terminal["result"]["observation_truncated"] is False, terminal["result"]
 summary = terminal.get("observation_summary") or terminal["result"].get("observation_summary")
 assert summary is not None, "missing observation summary"

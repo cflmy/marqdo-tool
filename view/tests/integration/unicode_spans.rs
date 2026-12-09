@@ -41,7 +41,7 @@ fn render(verified: &analysis_v3::VerifiedAnalysis, project_dir: &str, relative:
         status_note: None,
         diagnostics: Vec::new(),
         navigation,
-        core_version: Some("3.0.0-rc.4".to_string()),
+        core_version: Some("3.1.1-beta.2".to_string()),
         run: None,
     });
     ReaderRenderer::new()

@@ -348,7 +348,6 @@ fn encode(events: &[serde_json::Value]) -> Vec<u8> {
 fn envelope(seq: u64, kind: &str, payload: serde_json::Value) -> serde_json::Value {
     serde_json::json!({
         "schema": "marqdo.observation",
-        "schema_version": 1,
         "run_id": "test-run-1",
         "seq": seq,
         "kind": kind,
@@ -376,7 +375,7 @@ fn opened(seq: u64, _module: &str) -> serde_json::Value {
         seq,
         "stream.opened",
         serde_json::json!({
-            "producer": {"name": "marqdo", "version": "3.0.0-rc.4"},
+            "producer": {"name": "marqdo", "version": "3.1.1-beta.2"},
             "observation": {
                 "level": "structural",
                 "values": false,

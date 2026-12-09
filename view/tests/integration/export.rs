@@ -104,9 +104,11 @@ fn exports_offline_site_with_shared_renderer_and_relative_links() {
     assert_eq!(manifest["schema_version"], 1);
     assert_eq!(manifest["executed"], false);
     assert_eq!(manifest["view"]["name"], "marqdo-view");
-    assert_eq!(manifest["requires"]["api_revision"], 1);
-    assert_eq!(manifest["requires"]["analysis"], 3);
-    assert_eq!(manifest["requires"]["observation"], 1);
+    assert_eq!(
+        manifest["requires"]["protocols"],
+        serde_json::json!(["marqdo.cli-tool", "marqdo.analysis", "marqdo.observation"])
+    );
+    assert!(manifest["requires"].get("api_revision").is_none());
     assert_eq!(manifest["producers"]["view"]["name"], "marqdo-view");
     let view_sha = manifest["producers"]["view"]["binary_sha256"]
         .as_str()

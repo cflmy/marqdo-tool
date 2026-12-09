@@ -39,7 +39,7 @@ scripts/acceptance.sh        # 生成 docs/evidence/63776735…/manifest.json + 
 |---|---|---|---|---|
 | G01 | 协议层无旧契约残留 | `scripts/check-no-legacy.sh` | 0 命中 | `PASS` |
 | G02 | 构建与静态检查 | `cargo fmt --all -- --check && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked && cargo build --release --locked` | 全部 exit 0，记录测试数 | `PASS` |
-| G03 | rc.5 归档独立安装 | `scripts/package.sh` + 归档解包安装 + `scripts/install-smoke.sh` | `tool list` 含 `view`；`view --help` exit 0；`MARQDO_API_REVISION=1` 注入；CLI SHA 前后不变；篡改拒绝 | `PASS` |
+| G03 | rc.5 归档独立安装 | `scripts/package.sh` + 归档解包安装 + `scripts/install-smoke.sh` | `tool list` 含 `view`；`view --help` exit 0；不注入 `MARQDO_API_REVISION`；CLI SHA 前后不变；篡改拒绝 | `PASS` |
 | G04 | 静态契约正向 | 对 fixture 跑 `check --emit` + `view verify` | Analysis revision 3 解析成功；无 `view.protocol_incompatible` | `PASS` |
 | G05 | 运行契约正向 | 安装后 `marqdo view` 一次显式 run/call + SSE | Observation 解析成功；终态唯一且最后；无 View 侧重编号/重排 | `PASS` |
 | G06 | 流/快照等价 | 同一次执行 `--output jsonl` + `--observation-file` | 两条路径同一事件序列；生产不双读合并 | `PASS`（脚本探针见 `scripts/check-observation.py stream-snapshot`） |

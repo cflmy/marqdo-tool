@@ -172,7 +172,7 @@ fn tool_manifest_matches_package_and_protocols() {
     let raw = read(&root.join("tool.json"));
     let tool: serde_json::Value = serde_json::from_str(&raw).expect("tool.json is JSON");
     assert_eq!(tool["schema"], "marqdo.cli-tool");
-    assert_eq!(tool["schema_version"], 1);
+    assert!(tool.get("schema_version").is_none());
     assert_eq!(tool["name"], "marqdo-view");
     assert_eq!(tool["command"], "view");
     assert_eq!(tool["entrypoint"], "bin/marqdo-view");
@@ -183,12 +183,19 @@ fn tool_manifest_matches_package_and_protocols() {
     );
     assert_eq!(
         tool["requires"],
-        serde_json::json!({"api_revision": 1, "analysis": 3, "observation": 1}),
-        "the manifest must declare exact current revisions"
-    );
-    assert!(
-        tool.get("compatibility").is_none(),
-        "the retired compatibility negotiation block must not return"
+        serde_json::json!({
+            "protocols": {
+                "marqdo.analysis": {
+                    "features": [
+                        "marqdo.analysis.call_bindings",
+                        "marqdo.analysis.document_ast",
+                        "marqdo.analysis.function_signature"
+                    ]
+                },
+                "marqdo.observation": {}
+            }
+        }),
+        "the manifest must declare only the capabilities View consumes"
     );
     let keys: Vec<&str> = tool
         .as_object()
@@ -204,7 +211,6 @@ fn tool_manifest_matches_package_and_protocols() {
             "name",
             "requires",
             "schema",
-            "schema_version",
             "version"
         ],
         "tool.json must not carry retired fields"

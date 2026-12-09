@@ -55,8 +55,8 @@ def workspace():
 
 def load_snapshot(path):
     snapshot = json.loads(pathlib.Path(path).read_text())
-    if snapshot.get("schema") != "marqdo.observation" or snapshot.get("schema_version") != 1:
-        fail(f"not an Observation v1 snapshot: {path}")
+    if snapshot.get("schema") != "marqdo.observation" or "schema_version" in snapshot:
+        fail(f"not a current versionless Observation snapshot: {path}")
     events = snapshot["events"]
     run_id = snapshot["run"]["id"]
     if [event["seq"] for event in events] != list(range(len(events))):
@@ -119,8 +119,8 @@ def binding():
         run(["check", "function-params.mq.md", "--emit", "analysis.json", "--json"], root)
         analysis_bytes = (root / "analysis.json").read_bytes()
         analysis = json.loads(analysis_bytes)
-        if analysis.get("schema") != "marqdo.analysis" or analysis.get("schema_version") != 3:
-            fail("check --emit did not produce Analysis revision 3")
+        if analysis.get("schema") != "marqdo.analysis" or "schema_version" in analysis:
+            fail("check --emit did not produce the current versionless Analysis")
         expected_digest = sha256_prefixed(analysis_bytes)
         module = analysis["modules"][0]
         source = module["source"].encode("utf-8")
@@ -205,9 +205,9 @@ def fail_closed():
             [str(BIN), "tool", "install", str(old / "tool.json")],
             cwd=root, capture_output=True, text=True, env=env,
         )
-        if legacy.returncode == 0 or "compatibility" not in legacy.stderr:
+        if legacy.returncode == 0 or "tool.manifest_retired_version" not in legacy.stderr:
             fail(f"retired tool.json was not rejected: {legacy.returncode} {legacy.stderr}")
-        print("fail-closed retired tool.json: PASS (unknown field `compatibility`, no migrator)")
+        print("fail-closed retired tool.json: PASS (tool.manifest_retired_version, no migrator)")
 
         # Retired install record (record_version 1): dispatching the tool must
         # fail with a remove+reinstall instruction; there is no migrator.
@@ -224,7 +224,7 @@ def fail_closed():
             "bundle_sha256": "0" * 64,
             "source": "retired-fixture",
             "schema_version": 1,
-            "requires": {"api_revision": 1},
+            "requires": {},
         }))
         retired_env = {
             **os.environ,

@@ -18,8 +18,8 @@ use std::path::PathBuf;
         env!("MARQDO_VIEW_SOURCE_SHA"),
         ")"
     ),
-    about = "Read .mq.md documents as documents: static Analysis v3, optional explicit Observation v1",
-    long_about = "Marqdo View renders the original Markdown and attaches verified Analysis v3 facts. \
+    about = "Read .mq.md documents as documents: static marqdo.analysis, optional explicit marqdo.observation",
+    long_about = "Marqdo View renders the original Markdown and attaches verified marqdo.analysis facts. \
                   Running is never implicit: it requires an explicit user action. \
                   Export is always a pure read-only operation.",
     disable_help_subcommand = true,

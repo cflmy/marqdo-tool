@@ -10,6 +10,7 @@
 //! Live consumes JSONL; offline export can import one atomic snapshot. No second decoder or
 //! double-read merge exists.
 
+use super::extensions::{reject_duplicate_keys, validate_extensions, Extensions};
 use crate::error::{ViewError, ViewResult};
 use crate::protocol::analysis_v3::{source_id, SemanticProjection, SemanticStatement};
 use crate::protocol::value_wire_v1;
@@ -20,7 +21,6 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 
 pub const SCHEMA: &str = "marqdo.observation";
-pub const SCHEMA_VERSION: u32 = 1;
 const MAX_LINE: usize = 4 * 1024 * 1024;
 const MAX_TRANSPORT: usize = 16 * 1024 * 1024;
 pub(crate) const MAX_SNAPSHOT_BYTES: usize = MAX_TRANSPORT;
@@ -372,11 +372,12 @@ pub struct RunAnchorSummary {
 #[serde(deny_unknown_fields)]
 struct RawEvent {
     schema: String,
-    schema_version: u32,
     run_id: String,
     seq: u64,
     kind: String,
     payload: Value,
+    #[serde(default)]
+    extensions: Extensions,
 }
 
 #[derive(Debug, Clone)]
@@ -529,6 +530,8 @@ impl ObservationDecoder {
         if line.iter().all(|byte| byte.is_ascii_whitespace()) {
             return Ok(None);
         }
+        reject_duplicate_keys(line)
+            .map_err(|detail| format!("Observation event JSON is rejected: {detail}"))?;
         let raw: RawEvent = serde_json::from_slice(line).map_err(|err| {
             format!("Observation line is not a valid `marqdo.observation` event: {err}")
         })?;
@@ -542,11 +545,17 @@ impl ObservationDecoder {
                 raw.schema
             ));
         }
-        if raw.schema_version != SCHEMA_VERSION {
-            return Err(format!(
-                "Observation schema_version {} is not supported (this View implements v{SCHEMA_VERSION})",
-                raw.schema_version
-            ));
+        validate_extensions("events[].extensions", &raw.extensions)?;
+        if raw.kind == "extension" {
+            if raw.extensions.len() != 1 {
+                return Err(
+                    "Observation `extension` event must carry exactly one capability".to_string(),
+                );
+            }
+            // Non-critical extension events are valid but semantically
+            // optional; they still consume a contiguous sequence number.
+            self.next_seq += 1;
+            return Ok(None);
         }
         if raw.run_id.is_empty() || raw.run_id.len() > 128 {
             return Err("Observation run_id is empty or too long".to_string());
@@ -1565,7 +1574,7 @@ pub fn summary_json(run: &RunProjection, analysis: &SemanticProjection, stale: b
             "entry": run.entry_event_count,
             "other_modules": run.other_event_count,
         },
-        "note": "Observation v1 已按 Analysis 原始字节摘要绑定；不包含未请求的参数值、变量值或秘密。",
+        "note": "Observation 已按 Analysis 原始字节摘要绑定；不包含未请求的参数值、变量值或秘密。",
     })
 }
 
@@ -1577,7 +1586,6 @@ pub fn summary_json(run: &RunProjection, analysis: &SemanticProjection, stale: b
 #[serde(deny_unknown_fields)]
 struct RawSnapshot {
     schema: String,
-    schema_version: u32,
     run: RawSnapshotRun,
     capture: RawSnapshotCapture,
     events: Vec<RawEvent>,
@@ -1611,12 +1619,21 @@ pub fn decode_snapshot(bytes: &[u8], analysis: &SemanticProjection) -> ViewResul
     if bytes.len() > MAX_SNAPSHOT_BYTES {
         return Err(invalid("Observation snapshot exceeds the transport limit"));
     }
-    let raw: RawSnapshot = serde_json::from_slice(bytes)
+    reject_duplicate_keys(bytes).map_err(|detail| ViewError::ObservationInvalid {
+        detail: format!("Observation snapshot JSON is rejected: {detail}"),
+    })?;
+    let value: Value = serde_json::from_slice(bytes)
         .map_err(|_| invalid("invalid marqdo.observation snapshot JSON"))?;
-    if raw.schema != SCHEMA || raw.schema_version != SCHEMA_VERSION {
+    if value.get("schema_version").is_some() {
         return Err(invalid(
-            "unsupported Observation snapshot schema or revision",
+            "Observation snapshot carries the retired `schema_version` member; the current \
+             contract has no protocol version. Regenerate it with the current CLI.",
         ));
+    }
+    let raw: RawSnapshot = serde_json::from_value(value)
+        .map_err(|_| invalid("invalid marqdo.observation snapshot JSON"))?;
+    if raw.schema != SCHEMA {
+        return Err(invalid("unsupported Observation snapshot schema"));
     }
     if raw.run.id.is_empty() || raw.events.is_empty() {
         return Err(invalid("Observation snapshot has no run.id or events"));

@@ -4,18 +4,25 @@
 发布是维护者的人工批准动作；仓库 CI 只验证候选并通知根对账，不自动 tag、
 不自动上传、不自动发布。
 
-## 1. 当前候选身份
+## 0. Current baseline (2026-12-09)
+
+Current beta: `marqdo-view 3.1.1-beta.1` against CLI `3.1.1-beta.2`, consuming
+the versionless `marqdo.analysis` and `marqdo.observation` contracts and
+declaring `requires.protocols`. Section 1 below records the superseded 0.3.0
+candidate and is historical.
+
+## 1. 当前候选身份（历史：0.3.0）
 
 | 项 | 值 |
 |---|---|
 | 产品 | `marqdo-view` |
-| 版本 | `0.3.0` |
+| 版本 | `3.1.1-beta.1` |
 | 当前候选源码 | 合并后的 `master`（以 tag 提交为准）；构建时用 `MARQDO_BUILD_SOURCE_SHA` 嵌入 |
-| 冻结 CLI | `marqdo 3.0.0-rc.6`，源码 `63776735e924ade279cdf59d5c733dc24bfdabbb` |
+| 冻结 CLI | `marqdo 3.1.1-beta.2`，源码 `97fc603da8cb0fa4bd62a161ba7e869331c89102` |
 | CLI 归档 | `marqdo-3.0.0-rc.6-x86_64-unknown-linux-gnu.tar.gz`，SHA-256 `8dc0b006302e03c23451b8ea9f8a0fcdae8bf67c80c546bee2434bf69755bfe3` |
 | CLI 二进制 | SHA-256 `4f12e6b8a2edb327c0d9ab6165f74e8e88a01b05350527e3aade6f52d4f7a06c` |
 | Stdlib Bundle | `marqdo-stdlib 0.2.0`，tree `sha256:db905508dde89763b9d43b47fc5d52c6a1d5445a91f3c86a550ced43e8aac9d7` |
-| 协议 | CLI Tool revision 1（`api_revision 1 / analysis 3 / observation 1`）、`marqdo.lint` 无、Analysis 3、Observation 1 |
+| 协议 | `marqdo.cli-tool` + `requires.protocols`；无版本 `marqdo.analysis` / `marqdo.observation` |
 | 平台 | Linux x86_64 / glibc ≥ 2.39 |
 
 CLI 身份必须来自固定制品（tag/归档 SHA-256），不能使用浮动 rc 标签。

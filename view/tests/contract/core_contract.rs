@@ -6,7 +6,7 @@
 
 use crate::common;
 
-use common::{minimal_analysis, sha256_hex, FakeCore, TempProject};
+use common::{minimal_analysis, retired_analysis, sha256_hex, FakeCore, TempProject};
 use marqdo_view::core_client::{
     build_call_args, build_run_args, CheckOptions, CheckResponse, CoreClient, RunOptions,
 };
@@ -27,7 +27,7 @@ fn project_source(project: &TempProject) -> String {
 fn check_returns_exact_analysis_bytes_and_digest() {
     let (project, core) = fixture("check_ok");
     let source = project_source(&project);
-    let analysis = minimal_analysis("index.mq.md", &source, 3);
+    let analysis = minimal_analysis("index.mq.md", &source);
     core.set_analysis(&analysis);
 
     let client = CoreClient::with_bin(&core.script).unwrap();
@@ -59,7 +59,7 @@ fn check_returns_exact_analysis_bytes_and_digest() {
 fn check_refs_is_forwarded_as_a_stricter_flag() {
     let (project, core) = fixture("check_refs");
     let source = project_source(&project);
-    core.set_analysis(&minimal_analysis("index.mq.md", &source, 3));
+    core.set_analysis(&minimal_analysis("index.mq.md", &source));
     let client = CoreClient::with_bin(&core.script).unwrap();
     let project = Project::open(&project.path("index.mq.md")).unwrap();
     let entry = project.entry().relative.clone();
@@ -183,11 +183,11 @@ fn incompatible_product_version_is_rejected_before_any_work() {
 #[test]
 fn current_rc_version_is_accepted() {
     let (_project, core) = fixture("version_rc4");
-    core.set_version("marqdo 3.0.0-rc.4\n");
+    core.set_version("marqdo 3.1.1-beta.2\n");
     let client = CoreClient::with_bin(&core.script).unwrap();
     assert_eq!(
         client.negotiate().unwrap().version.to_string(),
-        "3.0.0-rc.4"
+        "3.1.1-beta.2"
     );
 }
 
@@ -228,7 +228,7 @@ fn failed_check_normalizes_diagnostics_without_absolute_paths() {
 fn analysis_v2_revision_is_a_hard_protocol_error() {
     let (project, core) = fixture("analysis_v2");
     let source = project_source(&project);
-    core.set_analysis(&minimal_analysis("index.mq.md", &source, 2));
+    core.set_analysis(&retired_analysis("index.mq.md", &source, 2));
     let client = CoreClient::with_bin(&core.script).unwrap();
     let project = Project::open(&project.path("index.mq.md")).unwrap();
     let entry = project.entry().relative.clone();
@@ -252,7 +252,7 @@ fn retired_revision_3_shape_is_rejected_with_a_rebuild_hint() {
     let (project, core) = fixture("analysis_old_shape");
     let source = project_source(&project);
     let mut analysis: serde_json::Value =
-        serde_json::from_str(&minimal_analysis("index.mq.md", &source, 3)).unwrap();
+        serde_json::from_str(&minimal_analysis("index.mq.md", &source)).unwrap();
     // An old same-revision artifact has no source/document/anchors/entry id.
     let module = analysis["modules"][0].as_object_mut().unwrap();
     module.remove("source");
@@ -278,14 +278,15 @@ fn retired_revision_3_shape_is_rejected_with_a_rebuild_hint() {
     )
     .unwrap_err();
     assert_eq!(err.code(), "view.protocol_incompatible");
-    assert!(err.to_string().contains("revision 3"), "{err}");
+    assert!(err.to_string().contains("versionless"), "{err}");
+    assert!(err.to_string().contains("Regenerate"), "{err}");
 }
 
 #[test]
 fn source_digest_mismatch_is_not_silently_accepted() {
     let (project, core) = fixture("analysis_digest_mismatch");
     let source = project_source(&project);
-    core.set_analysis(&minimal_analysis("index.mq.md", "# another document\n", 3));
+    core.set_analysis(&minimal_analysis("index.mq.md", "# another document\n"));
     let client = CoreClient::with_bin(&core.script).unwrap();
     let project = Project::open(&project.path("index.mq.md")).unwrap();
     let entry = project.entry().relative.clone();
@@ -304,25 +305,10 @@ fn source_digest_mismatch_is_not_silently_accepted() {
 }
 
 #[test]
-fn tool_api_revision_environment_is_an_exact_expectation() {
-    // Pure validation: no process-global environment mutation (which would race
-    // with tests running in parallel).
-    use marqdo_view::protocol::tool_v1;
-    assert!(tool_v1::validate_api_revision_env(None).is_ok());
-    assert!(tool_v1::validate_api_revision_env(Some("1")).is_ok());
-    let err = tool_v1::validate_api_revision_env(Some("2")).unwrap_err();
-    assert_eq!(err.code(), "view.protocol_incompatible");
-    assert!(tool_v1::validate_api_revision_env(Some("nope")).is_err());
-}
-
-#[test]
-fn installed_tool_api_revision_is_enforced_at_the_process_boundary() {
-    let (project, core) = fixture("api_revision_cli");
-    core.set_analysis(&minimal_analysis(
-        "index.mq.md",
-        &project_source(&project),
-        3,
-    ));
+fn retired_api_revision_environment_is_ignored_at_the_process_boundary() {
+    let (project, core) = fixture("retired_api_revision_env");
+    let source = project_source(&project);
+    core.set_analysis(&minimal_analysis("index.mq.md", &source));
     let script = core.script.to_str().unwrap().to_string();
     let dir = project.dir.to_str().unwrap().to_string();
     let output = common::run_view(
@@ -331,18 +317,15 @@ fn installed_tool_api_revision_is_enforced_at_the_process_boundary() {
         &[("MARQDO_BIN", None), ("MARQDO_API_REVISION", Some("2"))],
     );
     let stderr = String::from_utf8_lossy(&output.stderr);
-    assert_eq!(output.status.code(), Some(2), "stderr: {stderr}");
-    assert!(
-        stderr.contains("view.protocol_incompatible"),
-        "stderr: {stderr}"
-    );
+    assert_eq!(output.status.code(), Some(0), "stderr: {stderr}");
+    assert!(stderr.is_empty(), "stderr: {stderr}");
 }
 
 #[test]
 fn cli_verify_end_to_end_against_fake_core() {
     let (project, core) = fixture("verify_cli");
     let source = project_source(&project);
-    core.set_analysis(&minimal_analysis("index.mq.md", &source, 3));
+    core.set_analysis(&minimal_analysis("index.mq.md", &source));
     let script = core.script.to_str().unwrap().to_string();
     let dir = project.dir.to_str().unwrap().to_string();
     let output = common::run_view(
@@ -354,7 +337,7 @@ fn cli_verify_end_to_end_against_fake_core() {
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert_eq!(output.status.code(), Some(0), "stderr: {stderr}");
     assert!(stdout.contains("result: PASS"), "{stdout}");
-    assert!(stdout.contains("marqdo 3.0.0-rc.4"), "{stdout}");
+    assert!(stdout.contains("marqdo 3.1.1-beta.2"), "{stdout}");
     assert!(!stdout.contains(&dir), "absolute path leaked: {stdout}");
 }
 
@@ -365,7 +348,7 @@ fn cli_verify_rejects_schema_v2_and_digest_mismatch() {
     let script = core.script.to_str().unwrap().to_string();
     let dir = project.dir.to_str().unwrap().to_string();
 
-    core.set_analysis(&minimal_analysis("index.mq.md", &source, 2));
+    core.set_analysis(&retired_analysis("index.mq.md", &source, 2));
     let output = common::run_view(
         &["verify", "index.mq.md", "--marqdo-bin", &script],
         std::path::Path::new(&dir),
@@ -379,7 +362,6 @@ fn cli_verify_rejects_schema_v2_and_digest_mismatch() {
     core.set_analysis(&minimal_analysis(
         "index.mq.md",
         "# a different but internally consistent document\n",
-        3,
     ));
     let output = common::run_view(
         &["verify", "index.mq.md", "--marqdo-bin", &script],
@@ -400,7 +382,7 @@ fn cli_verify_rejects_schema_v2_and_digest_mismatch() {
 
     // A forged source_digest is an internal artifact inconsistency.
     let mut analysis: serde_json::Value =
-        serde_json::from_str(&minimal_analysis("index.mq.md", &source, 3)).unwrap();
+        serde_json::from_str(&minimal_analysis("index.mq.md", &source)).unwrap();
     analysis["modules"][0]["source_digest"] = serde_json::json!("0".repeat(64));
     core.set_analysis(&analysis.to_string());
     let output = common::run_view(
@@ -432,7 +414,7 @@ fn unknown_analysis_schema_name_or_major_is_rejected() {
     // protocol error; there is no guess or fallback decoder.
     let source = "# @knowledge fixture\n";
     let mut analysis: serde_json::Value =
-        serde_json::from_str(&minimal_analysis("index.mq.md", source, 3)).unwrap();
+        serde_json::from_str(&minimal_analysis("index.mq.md", source)).unwrap();
     analysis["schema"] = serde_json::json!("marqdo.analysis.legacy");
     let err = marqdo_view::protocol::analysis_v3::verify_analysis(
         analysis.to_string().as_bytes(),
@@ -443,7 +425,7 @@ fn unknown_analysis_schema_name_or_major_is_rejected() {
     assert_eq!(err.code(), "view.protocol_incompatible");
 
     let mut analysis: serde_json::Value =
-        serde_json::from_str(&minimal_analysis("index.mq.md", source, 3)).unwrap();
+        serde_json::from_str(&minimal_analysis("index.mq.md", source)).unwrap();
     analysis["schema_version"] = serde_json::json!(5);
     let err = marqdo_view::protocol::analysis_v3::verify_analysis(
         analysis.to_string().as_bytes(),
@@ -461,7 +443,7 @@ fn missing_required_analysis_fields_are_rejected() {
     for field in ["modules", "diagnostics"] {
         let source = "# @knowledge fixture\n";
         let mut analysis: serde_json::Value =
-            serde_json::from_str(&minimal_analysis("index.mq.md", source, 3)).unwrap();
+            serde_json::from_str(&minimal_analysis("index.mq.md", source)).unwrap();
         analysis.as_object_mut().unwrap().remove(field);
         let err = marqdo_view::protocol::analysis_v3::verify_analysis(
             analysis.to_string().as_bytes(),
@@ -473,7 +455,7 @@ fn missing_required_analysis_fields_are_rejected() {
     }
     let source = "# @knowledge fixture\n";
     let mut analysis: serde_json::Value =
-        serde_json::from_str(&minimal_analysis("index.mq.md", source, 3)).unwrap();
+        serde_json::from_str(&minimal_analysis("index.mq.md", source)).unwrap();
     analysis["modules"][0]
         .as_object_mut()
         .unwrap()
@@ -492,7 +474,7 @@ fn unknown_module_and_unit_references_are_rejected() {
     // N08: resolved references, imports, functions and anchors must point at
     // records that exist in the same artifact.
     let source = "# @knowledge fixture\n";
-    let base = minimal_analysis("index.mq.md", source, 3);
+    let base = minimal_analysis("index.mq.md", source);
     let module_id = serde_json::from_str::<serde_json::Value>(&base).unwrap()["modules"][0]["id"]
         .as_str()
         .unwrap()

@@ -2,7 +2,7 @@
 //! become explicitly unusable; run states never claim success from an incomplete or
 //! truncated observation.
 
-use crate::common::{golden_bytes, minimal_analysis, FakeCore, TempProject};
+use crate::common::{golden_bytes, minimal_analysis, retired_analysis, FakeCore, TempProject};
 use marqdo_view::protocol::analysis_v3::{verify_analysis, SemanticProjection};
 use marqdo_view::protocol::observation_v1::{ObservationDecoder, RunDisplayState, RunProjection};
 use marqdo_view::reader::assemble::{build, BuildInput, DocumentService};
@@ -67,7 +67,7 @@ fn document_for(relative: &str, source: &str) -> DocumentModel {
 fn failed_check_keeps_prose_and_shows_core_diagnostics() {
     let (project, core) = project("state-check-fail");
     let source = std::fs::read_to_string(project.path("index.mq.md")).unwrap();
-    core.set_analysis(&minimal_analysis("index.mq.md", &source, 3));
+    core.set_analysis(&minimal_analysis("index.mq.md", &source));
     core.set_check(1, "");
     core.set_check_json(
         r#"{"command":"check","success":false,"errors":1,"diagnostics":[{"code":"sem.unclosed_control","column":1,"file":"/home/secret/index.mq.md","line":3,"message":"`if` is not closed by `end`","module":"root:fixture@0.1.0::index.mq.md","severity":"error"}]}"#,
@@ -92,7 +92,7 @@ fn failed_check_keeps_prose_and_shows_core_diagnostics() {
 #[test]
 fn source_digest_mismatch_degrades_instead_of_misbinding() {
     let (project, core) = project("state-source-mismatch");
-    core.set_analysis(&minimal_analysis("index.mq.md", "# 完全不同的源码\n", 3));
+    core.set_analysis(&minimal_analysis("index.mq.md", "# 完全不同的源码\n"));
     let context = DocumentService::open(&project.dir, Some(&core.script)).unwrap();
     let relative = context.project().entry().relative.clone();
     let model = context.load(&relative).unwrap();
@@ -105,7 +105,7 @@ fn source_digest_mismatch_degrades_instead_of_misbinding() {
 fn unknown_analysis_schema_is_a_hard_protocol_error() {
     let (project, core) = project("state-protocol");
     let source = std::fs::read_to_string(project.path("index.mq.md")).unwrap();
-    core.set_analysis(&minimal_analysis("index.mq.md", &source, 4));
+    core.set_analysis(&retired_analysis("index.mq.md", &source, 4));
     let context = DocumentService::open(&project.dir, Some(&core.script)).unwrap();
     let relative = context.project().entry().relative.clone();
     let err = context.load(&relative).unwrap_err();
@@ -120,7 +120,7 @@ fn invalid_analysis_span_is_rejected_not_trimmed() {
     let (project, core) = project("state-span-invalid");
     let source = std::fs::read_to_string(project.path("index.mq.md")).unwrap();
     let mut analysis: serde_json::Value =
-        serde_json::from_str(&minimal_analysis("index.mq.md", &source, 3)).unwrap();
+        serde_json::from_str(&minimal_analysis("index.mq.md", &source)).unwrap();
     let module_id = analysis["modules"][0]["id"].as_str().unwrap().to_string();
     analysis["modules"][0]["units"] = serde_json::json!([{
         "id": format!("{module_id}#坏"),

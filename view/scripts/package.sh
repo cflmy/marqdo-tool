@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build and assemble the CLI Tool revision 1 release bundle for marqdo-view 0.3.0.
+# Build and assemble the current CLI Tool release bundle for marqdo-view.
 #
 # Produces:
 #   dist/marqdo-view/                                  stable bundle path
@@ -9,8 +9,9 @@
 # release-note files. CSS/JS/images are compiled into the binary (ADR-0002),
 # so there is exactly one asset source for Live and Export.
 #
-# The current public contracts are exact: api_revision 1, Analysis 3 and
-# Observation 1. There is no version negotiation and no `compatibility` field.
+# The current public contracts are the versionless `marqdo.cli-tool`,
+# `marqdo.analysis` and `marqdo.observation` identities. There is no protocol
+# version, no version negotiation and no `compatibility` field.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -72,9 +73,16 @@ version, target, source_sha = sys.argv[2], sys.argv[3], sys.argv[4]
 tool = json.loads((bundle / 'tool.json').read_text())
 requires = tool.get('requires') or {}
 if 'compatibility' in tool:
-    raise SystemExit('tool.json must not contain a compatibility field')
-if requires != {'api_revision': 1, 'analysis': 3, 'observation': 1}:
-    raise SystemExit('tool.json requires must be exactly api_revision 1 / analysis 3 / observation 1')
+    raise SystemExit('tool.json must not contain a retired compatibility field')
+if set(requires) != {'protocols'}:
+    raise SystemExit('tool.json requires must contain only protocols')
+protocols = requires['protocols']
+if set(protocols) != {'marqdo.analysis', 'marqdo.observation'}:
+    raise SystemExit('tool.json must declare exactly the Analysis and Observation protocols it consumes')
+for identity, capability in protocols.items():
+    features = capability.get('features', [])
+    if features != sorted(set(features)):
+        raise SystemExit(f'{identity} features must be a sorted unique list')
 files = []
 for path in sorted(bundle.rglob('*')):
     if not path.is_file():
@@ -97,12 +105,10 @@ info = {
     'target': target,
     'source_sha': source_sha,
     'requires': {
-        'api_revision': 1,
-        'analysis': 3,
-        'observation': 1,
+        'protocols': protocols,
     },
     'release': {
-        'product_range': '>=3.0.0-rc.3,<4.0.0',
+        'product_range': '>=3.1.1-beta.2,<4.0.0',
         'markdown_profile': 'marqdo.md.v1',
         'platform': 'linux-x86_64-glibc2.39',
     },

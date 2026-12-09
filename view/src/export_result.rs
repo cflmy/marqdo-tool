@@ -6,10 +6,7 @@ use crate::{
         events::RunState,
         export_candidate::{counts_map, public_scalar_type, TerminalExportCandidate},
     },
-    protocol::{
-        observation_v1::{decode_snapshot, RunDisplayState, MAX_SNAPSHOT_BYTES},
-        tool_v1,
-    },
+    protocol::observation_v1::{decode_snapshot, RunDisplayState, MAX_SNAPSHOT_BYTES},
     reader::{
         assemble::DocumentService,
         media,
@@ -132,7 +129,7 @@ impl ExportSelection {
         let model = service.load(&document).map_err(|_| changed())?;
         let analysis = model.semantic.as_ref().ok_or_else(changed)?;
         if analysis.analysis_digest != candidate.analysis_digest
-            || analysis.schema_version != candidate.analysis_version
+            || analysis.analysis_schema != candidate.analysis_schema
             || analysis.project_root_id != candidate.project_root_id
             || analysis.module_id != candidate.module_id
             || analysis.lock_digest != candidate.lock_digest
@@ -176,9 +173,9 @@ impl ExportSelection {
                 },
                 mode: candidate.mode.clone(),
                 contracts: SnapshotContracts {
-                    api_revision: tool_v1::API_REVISION,
-                    analysis: candidate.analysis_version,
-                    observation: tool_v1::OBSERVATION_REVISION,
+                    cli_tool: "marqdo.cli-tool".to_string(),
+                    analysis: candidate.analysis_schema.clone(),
+                    observation: "marqdo.observation".to_string(),
                 },
             },
             label: candidate.label.clone(),
@@ -291,9 +288,9 @@ impl ObservationImport<'_> {
                 parameters: "omitted",
                 mode,
                 contracts: SnapshotContracts {
-                    api_revision: tool_v1::API_REVISION,
-                    analysis: analysis.schema_version,
-                    observation: tool_v1::OBSERVATION_REVISION,
+                    cli_tool: "marqdo.cli-tool".to_string(),
+                    analysis: analysis.analysis_schema.clone(),
+                    observation: "marqdo.observation".to_string(),
                 },
             },
             label: function.local_name.clone(),

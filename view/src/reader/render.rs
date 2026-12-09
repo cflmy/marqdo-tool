@@ -590,7 +590,7 @@ impl ReaderRenderer {
             html,
             r##"<footer class="mq-footer">
   <span>Marqdo · 静态阅读</span>
-  <span>Analysis v3 · Observation v1 · {core}</span>
+  <span>marqdo.analysis · marqdo.observation · {core}</span>
   <span>默认不执行 · 无自动运行</span>
 </footer>
 "##,
@@ -704,7 +704,7 @@ impl ReaderRenderer {
   <ul class="mq-menu-list">
     <li><button type="button" data-action="mode-document">文档态 <span class="mq-menu-hint">原始 Markdown 阅读</span></button></li>
     <li><button type="button" data-action="mode-source">源码态 <span class="mq-menu-hint">逐行原文，含标记</span></button></li>
-    <li><button type="button" data-action="functions">函数大纲 <span class="mq-menu-hint">来自 Analysis v3</span></button></li>
+    <li><button type="button" data-action="functions">函数大纲 <span class="mq-menu-hint">来自 marqdo.analysis</span></button></li>
     <li><button type="button" data-action="unsupported">未提供的能力 <span class="mq-menu-hint">变量 / 内存 / 调试 / 证明</span></button></li>
     <li><button type="button" data-action="print">打印 <span class="mq-menu-hint">隐藏交互与装饰</span></button></li>
     <li><button type="button" data-action="about">关于 Marqdo View <span class="mq-menu-hint">版本与协议</span></button></li>
@@ -723,7 +723,7 @@ impl ReaderRenderer {
 {export_dialog}
 <dialog class="mq-dialog" id="mq-dialog-about" aria-labelledby="mq-about-title">
   <div class="mq-dialog-head"><h2 id="mq-about-title">关于 Marqdo View</h2><button type="button" class="mq-icon-btn mq-close" data-action="close-dialog" aria-label="关闭关于">×</button></div>
-  <p>版本 {view_version} · CLI Tool API revision 1 · Analysis v3 · Observation v1。</p>
+  <p>版本 {view_version} · marqdo.cli-tool · marqdo.analysis · marqdo.observation。</p>
   <p>冻结核心：{core}。</p>
   <p class="mq-colophon">本页面只渲染原始 Markdown 与已校验的静态语义；打开、刷新、搜索、导出都不会执行文档。运行需要用户显式确认。</p>
 </dialog>
@@ -809,7 +809,7 @@ impl ReaderRenderer {
             );
         }
         if !run.events.is_empty() {
-            html.push_str("<details class=\"mq-run-events-wrap\" open><summary>真实 Observation v1 事件</summary>\n<ol class=\"mq-run-events\">\n");
+            html.push_str("<details class=\"mq-run-events-wrap\" open><summary>真实 marqdo.observation 事件</summary>\n<ol class=\"mq-run-events\">\n");
             for event in run.events.iter().take(200) {
                 let location = match event.span {
                     Some(span) => {
@@ -1617,7 +1617,7 @@ fn render_snapshot(html: &mut String, overlay: &super::snapshot::ExportResultOve
     };
     let _ = write!(
         html,
-        "<p class=\"mq-colophon\">Observation v1 {observation_status} · 捕获级别 {capture_level}</p>",
+        "<p class=\"mq-colophon\">marqdo.observation {observation_status} · 捕获级别 {capture_level}</p>",
         capture_level = escape_text(&execution.capture_level),
     );
     if let Some(counts) = &overlay.observation_counts {

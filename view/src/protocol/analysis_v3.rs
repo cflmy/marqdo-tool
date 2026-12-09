@@ -15,6 +15,9 @@
 //! reader/renderer/execution layers consume; it contains no CLI argv details
 //! and no version branch.
 
+use super::extensions::{
+    reject_duplicate_keys, validate_extensions as validate_extension_map, Extensions,
+};
 use crate::error::{ViewError, ViewResult};
 use crate::reader::source::{sha256_hex, sha256_prefixed, SourceSpan};
 use serde::Deserialize;
@@ -419,7 +422,8 @@ pub struct ExtensionIdentity {
 
 #[derive(Debug, Clone)]
 pub struct SemanticProjection {
-    pub schema_version: u32,
+    /// Stable public Analysis identity (`marqdo.analysis`, no version member).
+    pub analysis_schema: String,
     pub analysis_sha256: String,
     pub analysis_digest: String,
     pub producer_version: String,
@@ -572,11 +576,12 @@ pub struct VerifiedAnalysis {
 #[serde(deny_unknown_fields)]
 struct RawAnalysis {
     schema: String,
-    schema_version: u32,
     producer: RawProducer,
     project: RawProject,
     modules: Vec<RawModule>,
     diagnostics: Vec<RawDiagnostic>,
+    #[serde(default)]
+    extensions: Extensions,
 }
 
 #[derive(Debug, Deserialize)]
@@ -879,6 +884,8 @@ struct RawDiagnostic {
     code: String,
     message: String,
     hints: Vec<String>,
+    #[serde(default)]
+    extensions: Extensions,
 }
 
 // ---------------------------------------------------------------------------
@@ -897,10 +904,28 @@ pub fn verify_analysis(
     expected_entry_relative: &str,
     expected_disk_source: Option<&str>,
 ) -> ViewResult<VerifiedAnalysis> {
-    let raw: RawAnalysis =
-        serde_json::from_slice(analysis_bytes).map_err(|err| ViewError::ProtocolIncompatible {
+    reject_duplicate_keys(analysis_bytes).map_err(|detail| ViewError::ProtocolIncompatible {
+        detail: format!("Analysis JSON is rejected: {detail}"),
+    })?;
+    let value: serde_json::Value = serde_json::from_slice(analysis_bytes).map_err(|err| {
+        ViewError::ProtocolIncompatible {
             detail: format!(
-                "Analysis is not the current marqdo.analysis revision 3 shape: {err}. \
+                "Analysis is not valid JSON: {err}. Regenerate it with the current `marqdo check --emit`."
+            ),
+        }
+    })?;
+    if value.get("schema_version").is_some() {
+        return Err(ViewError::ProtocolIncompatible {
+            detail: "Analysis carries the retired `schema_version` member; the current \
+                     `marqdo.analysis` contract has no protocol version. Regenerate it with the \
+                     current `marqdo check --emit`, reinstall the View Tool and reload the page."
+                .to_string(),
+        });
+    }
+    let raw: RawAnalysis =
+        serde_json::from_value(value).map_err(|err| ViewError::ProtocolIncompatible {
+            detail: format!(
+                "Analysis is not the current versionless marqdo.analysis shape: {err}. \
                  Regenerate it with the current `marqdo check --emit`."
             ),
         })?;
@@ -912,14 +937,17 @@ pub fn verify_analysis(
             ),
         });
     }
-    if raw.schema_version != 3 {
-        return Err(ViewError::ProtocolIncompatible {
-            detail: format!(
-                "Analysis schema_version {} is not supported (this View implements revision 3 only); \
-                 upgrade or reinstall the Marqdo core",
-                raw.schema_version
-            ),
-        });
+    validate_extension_map("analysis", &raw.extensions).map_err(|detail| {
+        ViewError::ProtocolIncompatible {
+            detail: format!("Analysis extensions are rejected: {detail}"),
+        }
+    })?;
+    for diagnostic in &raw.diagnostics {
+        validate_extension_map("diagnostics[].extensions", &diagnostic.extensions).map_err(
+            |detail| ViewError::ProtocolIncompatible {
+                detail: format!("Analysis diagnostic extensions are rejected: {detail}"),
+            },
+        )?;
     }
     if raw.producer.name != "marqdo" {
         return Err(ViewError::ProtocolIncompatible {
@@ -1092,7 +1120,7 @@ pub fn verify_analysis(
 
     Ok(VerifiedAnalysis {
         projection: SemanticProjection {
-            schema_version: raw.schema_version,
+            analysis_schema: raw.schema,
             analysis_sha256: sha256_hex(analysis_bytes),
             analysis_digest: expected_digest,
             producer_version: raw.producer.version,

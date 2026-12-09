@@ -6,9 +6,9 @@
 ## 1. 本仓定位与唯一权威
 
 - catalog ID：`view`；父级：根；角色：tool；状态：active。
-- 职责/本仓拥有：独立文档阅读器与静态导出；消费公开 Analysis 3/Observation 1 的展示层
+- 职责/本仓拥有：独立文档阅读器与静态导出；消费公开无版本 `marqdo.analysis` / `marqdo.observation` 的展示层
 - 本仓不拥有：Markdown/语言 parser、设计解释、CLI 版本选择、其它 Tool 的业务
-- 权威输入/合同：CLI 公开 Analysis 3/Observation 1；`MARQDO_BIN` 绝对路径与制品身份
+- 权威输入/合同：CLI 公开无版本 `marqdo.analysis` / `marqdo.observation`；`MARQDO_BIN` 绝对路径与制品身份
 
 ## 2. 必做 / 禁止
 
@@ -27,7 +27,7 @@
 ## 3. 构建、测试与证据
 
 - CI/验收入口：`scripts/acceptance.sh`（非交互、失败非零、不打印秘密、只写声明输出；构建与发布权限分离）。
-- 输入与依赖：CLI 公开 Analysis 3/Observation 1；`MARQDO_BIN` 绝对路径与制品身份
+- 输入与依赖：CLI 公开无版本 `marqdo.analysis` / `marqdo.observation`；`MARQDO_BIN` 绝对路径与制品身份
 - 交付：Tool bundle + `tool.json` 与安装/运行/卸载证据
 - 证据：候选 SHA、依赖/制品 SHA-256、平台/工具链、命令与退出码、日志位置、测试范围；FAIL/UNVERIFIED 不得写成 PASS。
 

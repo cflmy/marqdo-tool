@@ -179,9 +179,9 @@ manifest = {
     "cli_binary_sha256": "sha256:" + cli_binary_sha,
     "cli_worker_sha256": "sha256:" + hashlib.sha256((cli_install / "marqdo-provider-worker").read_bytes()).hexdigest(),
     "cli_stdlib": json.loads((cli_install / "stdlib/stdlib.json").read_text()),
-    "contracts": {"api_revision": 1, "analysis": 3, "observation": 1},
+    "contracts": {"cli_tool": "marqdo.cli-tool", "analysis": "marqdo.analysis", "observation": "marqdo.observation"},
     "markdown_profile": "marqdo.md.v1",
-    "product_range": ">=3.0.0-rc.3,<4.0.0",
+    "product_range": ">=3.1.1-beta.2,<4.0.0",
     "platform": host,
     "generated_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
     "result": result,
@@ -247,7 +247,7 @@ fi
 
 # ---------------------------------------------------------------- gates ----
 gate_run G01_no_legacy "no retired contracts in src/tool.json/current docs" "./scripts/check-no-legacy.sh"
-gate_run G12_docs "current docs describe the rc.6 baseline" "./scripts/check-docs.sh"
+gate_run G12_docs "current docs describe the versionless baseline" "./scripts/check-docs.sh"
 
 gate_run G02_build "fmt, clippy, tests and release build" \
   "cargo fmt --all -- --check && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked && cargo build --release --locked"

@@ -1,23 +1,24 @@
 # marqdo-view 现状（STATUS）
 
-> 最后更新：2026-11-29。当前目标：`marqdo-view 0.3.0`，只支持
-> `marqdo 3.0.0-rc.6` 的公开契约（adaptation #4，验收 #5，公共 Analysis 边界 #6）。
+> 最后更新：2026-12-09。当前目标：`marqdo-view 3.1.1-beta.1`，消费
+> `marqdo 3.1.1-beta.2` 的无版本 `marqdo.analysis` / `marqdo.observation`。
+> 下方 0.3.0 / rc.6 章节为被取代的历史记录，不再描述现行合同。
 > 机器证据只认绑定 CLI 源码 SHA 的 manifest；未生成的证据一律 `UNVERIFIED`。
 
 ## 版本与基线
 
 | 项 | 值 |
 |---|---|
-| View 产品版本 | `0.3.0` |
-| 产品范围 | `>=3.0.0-rc.3,<4.0.0`；验收固定 `3.0.0-rc.6` |
-| CLI Tool | revision 1：`requires {api_revision: 1, analysis: 3, observation: 1}`，无 `compatibility` |
-| 静态语义 | Analysis revision 3（`marqdo.analysis`，ADR-0069 公共边界） |
-| 运行事实 | Observation revision 1（`marqdo.observation`，单一事件序列） |
+| View 产品版本 | `3.1.1-beta.1` |
+| 产品范围 | `>=3.1.1-beta.2,<4.0.0` |
+| CLI Tool | `marqdo.cli-tool`：`requires.protocols`，无版本成员 |
+| 静态语义 | 无版本 `marqdo.analysis`（ADR-0077） |
+| 运行事实 | 无版本 `marqdo.observation`（单一事件序列） |
 | Markdown profile | `marqdo.md.v1` |
-| 冻结 CLI 版本 | `marqdo 3.0.0-rc.6` |
-| CLI 源码 SHA | `63776735e924ade279cdf59d5c733dc24bfdabbb` |
-| CLI 归档 SHA-256 | `8dc0b006302e03c23451b8ea9f8a0fcdae8bf67c80c546bee2434bf69755bfe3` |
-| CLI 二进制 SHA-256 | `4f12e6b8a2edb327c0d9ab6165f74e8e88a01b05350527e3aade6f52d4f7a06c` |
+| 冻结 CLI 版本 | `marqdo 3.1.1-beta.2` |
+| CLI 源码 SHA | `97fc603da8cb0fa4bd62a161ba7e869331c89102` |
+| CLI 归档 SHA-256 | `8d1f903441c19857b295e9ee0b6e20df777d8d549ef2183e2af6054bcccb4567` |
+| CLI 二进制 SHA-256 | `d69e37c95a24bb38a0264746697d930581e15e4e8db7ecee7804348bd17fb674` |
 | 目标平台 | Linux x86_64 / glibc 2.39 起。执行环境由候选 manifest 记录 |
 | 视觉基准 | `docs/design/reference-old-view-reader.png`（**2048×1133**） |
 | 验收 manifest | `scripts/acceptance.sh` 按当前 View 和 CLI SHA 生成。RC.5 目录保留历史记录 |

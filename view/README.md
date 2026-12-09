@@ -1,7 +1,9 @@
 # marqdo-view
 
+当前发行线：**`marqdo-view 3.1.1-beta.1`**，冻结 CLI `3.1.1-beta.2`，消费无版本 `marqdo.analysis` / `marqdo.observation`。
+
 Marqdo View（`0.3.0`）是一个独立的可执行文档阅读器：以**原始 Markdown 为阅读主体**，
-把冻结 `marqdo` CLI 的当前公开契约——Analysis revision 3（ADR-0069 公共边界）与
+把冻结 `marqdo` CLI 的当前公开契约——无版本 `marqdo.analysis`（ADR-0077）与
 Observation revision 1——附着回原文，而不是把文档翻译成另一套语言。
 
 - 状态（唯一现状来源）：[`docs/STATUS.md`](docs/STATUS.md)
@@ -63,7 +65,7 @@ MARQDO_BIN=/absolute/path/to/marqdo-3.0.0-rc.6-x86_64-unknown-linux-gnu/marqdo
 "$MARQDO_BIN" view --help
 ```
 
-`tool.json` 只声明精确要求：`requires {api_revision: 1, analysis: 3, observation: 1}`，
+`tool.json` 只声明实际消费的能力：`requires.protocols`（`marqdo.analysis` 的命名能力 + `marqdo.observation`），
 没有 `compatibility` 字段，也没有版本协商或迁移。
 
 ## 使用
@@ -126,7 +128,7 @@ ExecutionController ─ 单任务、取消、SSE 事件（仅 POST /api/runs 可
 ```
 
 - 单一 Rust package、单一渲染入口、单一主题文件；没有第二个 Markdown→语义管线。
-- 协议模块之外没有 `schema_version` 判断；协议模块内只有当前 revision 一个分支。
+- 协议模块之外没有协议版本判断；协议模块只在唯一边界拒绝携带 `schema_version` 的退役制品。
 - JSONL 流与原子快照共用同一解码器与领域类型；生产不“双读合并”，一致性只在测试中断言。
 - Live、ZIP 和外部快照共用有界的 ValueWire 呈现。浏览器仅挂载允许的文本与呈现元素，公式沿用阅读层 MathML。
 - Live/Export 内容同源；导出绝不执行、绝不覆盖项目源文件或无关目录。
@@ -136,7 +138,7 @@ ExecutionController ─ 单任务、取消、SSE 事件（仅 POST /api/runs 可
 
 ### 导出已完成的运行
 
-使用 CLI 保存的 Observation 1 快照和调用方选定的 `run.id`。以下示例先在 CLI 明确执行一次。
+使用 CLI 保存的 `marqdo.observation` 快照和调用方选定的 `run.id`。以下示例先在 CLI 明确执行一次。
 
 ```bash
 marqdo call examples/function-params.mq.md double --arg n=3 --mode pure --output json > run.json
@@ -208,7 +210,7 @@ MARQDO_BIN=... VIEW_BIN=... python3 scripts/test-complete-reader.py
 ```
 
 协议 golden 由冻结 CLI 生成，见 `tests/golden/README.md` 与 `scripts/gen-golden.sh`
-（Analysis revision 3 + Observation revision 1 流/快照）。
+（无版本 `marqdo.analysis` + `marqdo.observation` 流/快照）。
 
 ## 已知限制（诚实状态）
 

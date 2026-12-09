@@ -71,7 +71,11 @@ def verify_zip(payload, destination, expected_digest):
         assert manifest["execution"]["source_verified"] and manifest["execution"]["status"] == "succeeded"
         assert manifest["execution"]["parameters"] == "omitted"
         assert manifest["source"]["document"] == "index.mq.md"
-        assert manifest["execution"]["contracts"] == {"api_revision": 1, "analysis": 3, "observation": 1}
+        assert manifest["execution"]["contracts"] == {
+            "cli_tool": "marqdo.cli-tool",
+            "analysis": "marqdo.analysis",
+            "observation": "marqdo.observation",
+        }
         for entry in manifest["files"] + manifest["assets"]:
             data = archive.read(entry["path"])
             assert sha(data) == entry["sha256"] and len(data) == entry["size"]

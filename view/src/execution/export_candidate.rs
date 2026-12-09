@@ -22,8 +22,8 @@ pub struct TerminalExportCandidate {
     pub project_root_id: String,
     pub module_id: String,
     pub analysis_digest: String,
-    /// Analysis revision carried by the exact pre-run artifact (3).
-    pub analysis_version: u32,
+    /// Stable Analysis identity carried by the exact pre-run artifact.
+    pub analysis_schema: String,
     pub source_sha256: String,
     pub lock_digest: String,
     pub media: BTreeMap<String, String>,
@@ -102,7 +102,7 @@ impl TerminalExportCandidate {
             project_root_id: projection.project_root_id.clone(),
             module_id: projection.module_id.clone(),
             analysis_digest: document.analysis_digest.clone(),
-            analysis_version: projection.schema_version,
+            analysis_schema: projection.analysis_schema.clone(),
             source_sha256: document.source_sha256.clone(),
             lock_digest: projection.lock_digest.clone(),
             media: document.media_digests.clone(),

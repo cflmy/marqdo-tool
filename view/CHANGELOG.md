@@ -1,3 +1,21 @@
+## 3.1.1-beta.1
+
+- Adopt CLI `3.1.1-beta.2` versionless `marqdo.analysis` and
+  `marqdo.observation` (ADR-0077); the readers reject retired version members
+  with a regenerate/reinstall/reload hint and never probe or dual-read.
+- `tool.json` declares `requires.protocols` only: `marqdo.analysis` features
+  `call_bindings`, `document_ast`, `function_signature` plus
+  `marqdo.observation` core. No `schema_version`/`api_revision`/
+  `MARQDO_API_REVISION`.
+- Validate bounded extension wrappers on Analysis root/diagnostics and on
+  Observation events; duplicate keys, budgets, invalid wrappers and unknown
+  critical capabilities fail closed, unknown non-critical ones are skipped.
+- Golden Analysis and Observation fixtures regenerated from the real
+  `3.1.1-beta.2` CLI; the superseded versioned fixtures are removed.
+- View's own formats (view-config/view-verify/view-run-events/export) keep
+  their own `schema_version: 1`; nested protocol contracts now report stable
+  identities instead of revisions.
+
 # Changelog
 
 All notable changes to `marqdo-view` are documented here. The format follows

@@ -1,18 +1,26 @@
 # Compatibility
 
+## Current baseline (2026-12-09)
+
+View `3.1.1-beta.1` consumes CLI `3.1.1-beta.2` with the versionless
+`marqdo.analysis` and `marqdo.observation` identities (ADR-0077). It declares
+`requires.protocols` in `tool.json`; there is no `schema_version`,
+`api_revision`, `generation` or `MARQDO_API_REVISION`（无版本成员）. The sections below
+describe the superseded 0.3.0 / rc.6 line and remain for audit only.
+
 ## 版本轴（不得混用）
 
 | 轴 | 本 View 值 | 说明 |
 |---|---|---|
-| View 产品版本 | `0.3.0` | 独立 SemVer，与 CLI 不共用 |
-| `marqdo` 产品范围 | `>=3.0.0-rc.3,<4.0.0` | 预发布契约只在 rc.3 起有意义；验收固定 `3.0.0-rc.6` |
-| CLI Tool revision | `1` | `tool.json`：`requires.api_revision = 1`，无 `compatibility` 字段 |
-| Analysis revision | `3` | `marqdo.analysis`，ADR-0069 公共边界（含 source/document/anchors/references/heading_span） |
-| Observation revision | `1` | `marqdo.observation`，单一事件序列（JSONL 流 / 原子快照） |
+| View 产品版本（历史） | `0.3.0` → 当前 `3.1.1-beta.1` | 独立 SemVer，与 CLI 不共用 |
+| `marqdo` 产品范围 | `>=3.1.1-beta.2,<4.0.0` | 当前无版本协议基线；旧 rc 制品被拒绝 |
+| CLI Tool | `marqdo.cli-tool` | `tool.json`：`requires.protocols`，无版本成员 |
+| Analysis | `marqdo.analysis` | 无版本；含 source/document/units/anchors/functions/calls/resources/diagnostics |
+| Observation | `marqdo.observation` | 单一事件序列（JSONL 流 / 原子快照），无版本 |
 | Markdown profile | `marqdo.md.v1` | 与冻结 CLI 相同选项集 |
 | 平台 | `linux-x86_64-glibc2.39` | 唯一正式验证平台 |
 
-当前契约：**Analysis 3**、**Observation 1**、CLI Tool **api_revision 1**。
+当前契约：无版本 **`marqdo.analysis`**、**`marqdo.observation`**、**`marqdo.cli-tool`**。
 
 `3.0.0-rc.3,<4.0.0` 是当前预发布范围；`>=3.0.0,<4.0.0` 不匹配任何 rc 预发布版。
 验收与证据只认绑定 CLI 源码 SHA / 归档 SHA / 二进制 SHA 的结果：
@@ -24,11 +32,11 @@
 
 | 边界 | 当前契约 | 消费方式 | 不符时行为 |
 |---|---|---|---|
-| 静态语义 | `check --emit` → Analysis revision 3 | 精确 UTF-8 字节 + `sha256:` 摘要；一次入口一次 emit | `view.protocol_incompatible`，显式提示重新生成/升级核心 |
-| 运行事实 | Observation revision 1 | `run`/`call --output jsonl` 流；`--observation-file` 原子快照 | 拒绝；不重排、不重编号、不合成 |
+| 静态语义 | `check --emit` → `marqdo.analysis` | 精确 UTF-8 字节 + `sha256:` 摘要；一次入口一次 emit | `view.protocol_incompatible`，显式提示重新生成/升级核心 |
+| 运行事实 | `marqdo.observation` | `run`/`call --output jsonl` 流；`--observation-file` 原子快照 | 拒绝；不重排、不重编号、不合成 |
 | 源绑定 | `run.started.payload.source.{analysis_digest,root_id}` | 与同一次普通 `check --emit` 的精确字节摘要 + module/source_digest/UTF-8 半开 span 校验 | `view.observation_stale`；不显示成功、不做错误高亮 |
-| Tool 清单 | `marqdo.cli-tool` / revision 1 | 精确 `requires {api_revision:1, analysis:3, observation:1}` | 安装失败；提示移除旧注册后重装 |
-| 分发环境 | 只注入 `MARQDO_BIN` 与 `MARQDO_API_REVISION=1` | 仅静态期望校验，不据此协商 | 不读取、不阻塞；旧变量不存在 |
+| Tool 清单 | `marqdo.cli-tool` | `requires.protocols`，只声明实际能力 | 安装失败；提示移除旧注册后重装 |
+| 分发环境 | 只注入 `MARQDO_BIN` | 无 API revision 变量 | 不读取、不阻塞；旧变量不存在 |
 
 删除而非分支：树内没有第二解码器、双态类型、运行时版本探测、迁移器或“先兼容再清理”。
 旧格式（含同 revision 的旧字段集合）只在 Git 历史与 CHANGELOG 的 History 段中保留。

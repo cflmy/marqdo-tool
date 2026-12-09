@@ -285,9 +285,7 @@ fn build_site(
         },
         "requires": {
             "marqdo": crate::protocol::tool_v1::PRODUCT_RANGE,
-            "api_revision": crate::protocol::tool_v1::API_REVISION,
-            "analysis": crate::protocol::tool_v1::ANALYSIS_REVISION,
-            "observation": crate::protocol::tool_v1::OBSERVATION_REVISION,
+            "protocols": ["marqdo.cli-tool", "marqdo.analysis", "marqdo.observation"],
             "markdown_profile": "marqdo.md.v1",
         },
         "core_version": entry_model.core_version,

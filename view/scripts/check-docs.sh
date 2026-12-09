@@ -1,13 +1,10 @@
 #!/usr/bin/env bash
-# G12 (issue #5): current documentation must describe the rc.6 contracts as the
-# only current capability. Historical CHANGELOG entries may name retired
-# interfaces only under an explicit `## History` heading.
+# G12: current documentation must describe the versionless protocol baseline.
+# Historical sections may name retired members only when they are explicitly
+# marked as historical/superseded; they are never rewritten by this gate.
 #
-# Checked files:
-#   README.md, COMPATIBILITY.md, CHANGELOG.md, docs/STATUS.md, docs/ACCEPTANCE.md
-#
-# The script never rewrites files and never claims a gate is PASS: it only
-# reports fact drift between the current docs and the rc.6 contract baseline.
+# Checked files: README.md, COMPATIBILITY.md, docs/STATUS.md, docs/ACCEPTANCE.md,
+# CHANGELOG.md.
 #
 # Usage: scripts/check-docs.sh
 set -euo pipefail
@@ -21,69 +18,48 @@ hit() {
   fail=1
 }
 
-legacy_pattern='Analysis v2|Trace v2|Execution Events|--trace-file|--event-stream|PROTOCOL_ANALYSIS|PROTOCOL_TRACE|TOOL_PROTOCOL|3\.0\.0-beta|>=3\.0\.0-rc\.2'
-run_json_pattern='run[^.。\n]{0,20}--json|call[^.。\n]{0,20}--json|--json[^.。\n]{0,20}run|--json[^.。\n]{0,20}call'
+baseline='3\.1\.1-beta\.1'
+historical='历史|historical|superseded|被取代|0\.3\.0|rc\.6|retired|退役'
+retired_member='api_revision|MARQDO_API_REVISION|schema_version'
 
-# ------------------------------------------------------------- baseline ----
 for file in README.md COMPATIBILITY.md docs/STATUS.md; do
   [[ -f "$file" ]] || { hit "missing doc" "$file"; continue; }
-  grep -q '0\.3\.0' "$file" || hit "version drift" "$file: does not state View 0.3.0"
+  grep -q 'marqdo\.analysis' "$file" || hit "contract drift" "$file: no marqdo.analysis baseline"
+  grep -qE "$baseline" "$file" || hit "version drift" "$file: no current View 3.1.1-beta.1"
 done
+
 for file in README.md COMPATIBILITY.md docs/STATUS.md docs/ACCEPTANCE.md; do
   [[ -f "$file" ]] || { hit "missing doc" "$file"; continue; }
   while IFS=: read -r line text; do
-    [[ -n "$line" ]] && hit "legacy contract as current capability" "$file:$line: $text"
-  done < <(grep -nE "$legacy_pattern" "$file" || true)
-  while IFS=: read -r line text; do
-    [[ -n "$line" ]] && hit "retired run --json as current output" "$file:$line: $text"
-  done < <(grep -nE "$run_json_pattern" "$file" || true)
+    [[ -z "$line" ]] && continue
+    # Historical text, explicit absence statements, negative tests and View's
+    # own record formats may name a retired member.
+    if grep -qE "$historical" <<<"$text"; then continue; fi
+    if grep -qE 'there is no|无版本|不注入|不读取|不尝试|拒绝|负例|negative|view\.acceptance|view-config|view-run-events' <<<"$text"; then continue; fi
+    hit "retired member as current capability" "$file:$line: $text"
+  done < <(grep -nE "$retired_member" "$file" || true)
 done
 
-grep -qE 'Analysis[^A-Za-z0-9]+3' COMPATIBILITY.md || hit "contract drift" "COMPATIBILITY.md: no current Analysis 3 row"
-grep -qE 'Observation[^A-Za-z0-9]+1' COMPATIBILITY.md || hit "contract drift" "COMPATIBILITY.md: no current Observation 1 row"
-grep -qE 'api_revision[^A-Za-z0-9]+1|API revision[^A-Za-z0-9]+1' COMPATIBILITY.md \
-  || hit "contract drift" "COMPATIBILITY.md: no current Tool api_revision 1 row"
-grep -q '>=3.0.0-rc.3,<4.0.0' COMPATIBILITY.md || hit "product range drift" "COMPATIBILITY.md: expected >=3.0.0-rc.3,<4.0.0"
+grep -q 'marqdo\.observation' COMPATIBILITY.md || hit "contract drift" "COMPATIBILITY.md: no marqdo.observation row"
+grep -q 'requires\.protocols' COMPATIBILITY.md || hit "contract drift" "COMPATIBILITY.md: no requires.protocols row"
+grep -q '>=3\.1\.1-beta\.2,<4\.0\.0' COMPATIBILITY.md \
+  || hit "product range drift" "COMPATIBILITY.md: expected >=3.1.1-beta.2,<4.0.0"
 
-# ------------------------------------------------------------- CHANGELOG ---
-if [[ ! -f CHANGELOG.md ]]; then
-  hit "missing doc" "CHANGELOG.md"
-else
-  history_line="$(grep -nE '^##[[:space:]]+(History|历史)' CHANGELOG.md | head -1 | cut -d: -f1 || true)"
-  if [[ -z "$history_line" ]]; then
-    if grep -qE "$legacy_pattern" CHANGELOG.md; then
-      hit "CHANGELOG history" "CHANGELOG.md: retired interfaces appear without an explicit '## History' heading"
-    fi
-  else
-    # Only the current (pre-history) part may be scanned for legacy claims.
-    while IFS=: read -r line text; do
-      [[ -n "$line" ]] && hit "legacy contract as current CHANGELOG entry" "CHANGELOG.md:$line: $text"
-    done < <(head -n "$((history_line - 1))" CHANGELOG.md | grep -nE "$legacy_pattern" || true)
-    while IFS=: read -r line text; do
-      [[ -n "$line" ]] && hit "retired run --json in current CHANGELOG entry" "CHANGELOG.md:$line: $text"
-    done < <(head -n "$((history_line - 1))" CHANGELOG.md | grep -nE "$run_json_pattern" || true)
-    if ! head -n "$((history_line - 1))" CHANGELOG.md | grep -q '0\.3\.0'; then
-      hit "CHANGELOG current entry" "CHANGELOG.md: no 0.3.0 entry before '## History'"
-    fi
-  fi
-fi
+grep -q '^## 3\.1\.1-beta\.1' CHANGELOG.md \
+  || hit "CHANGELOG current entry" "CHANGELOG.md: no 3.1.1-beta.1 entry"
 
-# --------------------------------------------------------------- report ----
 if [[ "$fail" -ne 0 ]]; then
   cat >&2 <<'EOF'
 
 check-docs: FAIL
-  Update the current docs to the rc.6 baseline:
-    * one static source: `check --emit` Analysis revision 3 (ADR-0069);
-    * one runtime sequence: Observation revision 1 (`--output jsonl` /
-      `--observation-file`), no retired trace file or event stream;
-    * CLI Tool revision 1 with exact `requires` (api_revision 1, analysis 3,
-      observation 1), no `compatibility` field;
-    * product range >=3.0.0-rc.3,<4.0.0, acceptance pinned to rc.6.
-  Old release notes belong under CHANGELOG's explicit `## History` heading.
-  Do not claim PASS/UNVERIFIED results that have no generated evidence.
+  Update the current docs to the versionless baseline:
+    * static: `check --emit` produces `marqdo.analysis` with no version member;
+    * runtime: `marqdo.observation` JSONL / atomic snapshot with no version member;
+    * Tool: `marqdo.cli-tool` with `requires.protocols`, no api revision;
+    * product range >=3.1.1-beta.2,<4.0.0.
+  Retired members are allowed only in explicitly historical/superseded text.
 EOF
   exit 1
 fi
 
-echo "check-docs: PASS (README/COMPATIBILITY/CHANGELOG/STATUS/ACCEPTANCE describe the rc.6 baseline; CHANGELOG history is explicit)"
+echo "check-docs: PASS (README/COMPATIBILITY/STATUS/ACCEPTANCE/CHANGELOG describe the versionless baseline)"

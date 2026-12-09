@@ -443,10 +443,10 @@ mod tests {
         let source = "x".repeat(200);
         let source_digest = sha256_hex(source.as_bytes());
         SemanticProjection {
-            schema_version: 3,
+            analysis_schema: "marqdo.analysis".to_string(),
             analysis_sha256: "a".repeat(64),
             analysis_digest: format!("sha256:{}", "a".repeat(64)),
-            producer_version: "3.0.0-rc.4".to_string(),
+            producer_version: "3.1.1-beta.2".to_string(),
             markdown_profile: "marqdo.md.v1".to_string(),
             project_root_id: "root:t@0.1.0".to_string(),
             identity_kind: "manifest".to_string(),

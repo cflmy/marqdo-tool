@@ -53,7 +53,7 @@ async function compareReading(browser, name) {
   assert.equal(manifest.mode, "embedded");
   assert.equal(manifest.theme, "dark");
   assert.equal(manifest.executed, false);
-  assert.equal(manifest.requires.api_revision, 1);
+  assert.deepEqual(manifest.requires.protocols, ["marqdo.cli-tool", "marqdo.analysis", "marqdo.observation"]);
   assert.equal(manifest.pages.length, 1);
   assert.equal(manifest.pages[0].source_sha256, digest(await fs.readFile(source)));
   assert.equal(manifest.pages[0].source_status, name === "plain.md" ? "markdown-only" : "static-ok");
