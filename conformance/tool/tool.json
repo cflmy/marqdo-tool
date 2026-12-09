@@ -1,9 +1,18 @@
 {
   "schema": "marqdo.cli-tool",
-  "schema_version": 1,
   "name": "inspect-ext",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "command": "inspect-ext",
   "entrypoint": "inspect_ext.py",
-  "requires": {"api_revision": 1, "analysis": 3, "observation": 1}
+  "requires": {
+    "protocols": {
+      "marqdo.analysis": {
+        "features": [
+          "marqdo.analysis.document_ast",
+          "marqdo.analysis.function_signature"
+        ]
+      },
+      "marqdo.observation": {}
+    }
+  }
 }

@@ -53,6 +53,11 @@ def main(argv):
                 code=1,
             )
         analysis = json.loads(analysis_path.read_text(encoding="utf-8"))
+        if analysis.get("schema") != "marqdo.analysis" or "schema_version" in analysis:
+            return fail(
+                "check --emit did not produce the current versionless marqdo.analysis; "
+                "regenerate it with the current CLI", code=1
+            )
         functions = []
         for module in analysis.get("modules", []):
             for function in module.get("functions", []):
@@ -76,7 +81,7 @@ def main(argv):
         payload = {
             "schema": SCHEMA,
             "document": document.name,
-            "analysis_schema_version": analysis.get("schema_version"),
+            "analysis_schema": analysis.get("schema"),
             "analysis_digest": hashlib.sha256(
                 json.dumps(analysis, sort_keys=True, separators=(",", ":")).encode()
             ).hexdigest(),
@@ -99,11 +104,15 @@ def main(argv):
             )
             if observation_path.is_file():
                 observation = json.loads(observation_path.read_text(encoding="utf-8"))
-                payload["observation"] = {
-                    "schema": observation.get("schema"),
-                    "schema_version": observation.get("schema_version"),
-                    "events": len(observation.get("events", [])),
-                }
+                if observation.get("schema") != "marqdo.observation" or "schema_version" in observation:
+                    payload["observation"] = {
+                        "error": "snapshot is not the current versionless marqdo.observation"
+                    }
+                else:
+                    payload["observation"] = {
+                        "schema": observation.get("schema"),
+                        "events": len(observation.get("events", [])),
+                    }
             elif run.returncode != 0:
                 payload["observation"] = {"error": run.stderr.strip()[:500]}
     print(json.dumps(payload, ensure_ascii=False, sort_keys=True))

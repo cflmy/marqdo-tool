@@ -5,7 +5,7 @@ works" claim. Unknown/newer protocol versions fail closed.
 
 | Contract | Version used here | Required by |
 |---|---|---|
-| Marqdo Core CLI | `3.0.0-rc.3` candidate (frozen binary SHA recorded in `evidence/`) | all |
+| Marqdo Core CLI | `3.1.1-beta.2` (public source `97fc603d…`; frozen binary SHA recorded in `evidence/`) | all |
 | Language semantics | RFC-LANG-0002 / ADR-0052 (one Markdown→program mapping) | `.mq.md` fixtures |
 | Markdown profile | `marqdo.md.v1` | all documents |
 | Plugin ABI | C ABI v1 (`MQ_ABI_MAJOR=1`, host target triple recorded in `plugin/build/plugin.yaml`) | `plugin/` |
@@ -16,7 +16,7 @@ works" claim. Unknown/newer protocol versions fail closed.
 | Resource provider worker protocol | ADR-0035 framed JSON (host ↔ helper) + C ABI v1 (helper ↔ library) | `provider/` |
 | Analysis | current Analysis (`marqdo check --emit`) | `tool/` |
 | Observation | current `marqdo.observation` (`run --output jsonl`, `run --observation-file`) | `tool/`, `tests/reference_apps.py` |
-| CLI Tool Protocol | v1 (`marqdo.cli-tool`, schema_version 1) | `tool/` |
+| CLI Tool Protocol | `marqdo.cli-tool` (`requires.protocols`, no version member) | `tool/` |
 
 ## Platform matrix
 

@@ -1,7 +1,7 @@
 project:
   name: marqdo-agent
   version: 0.1.0
-  marqdo: ">=3.1.0-beta.1,<4.0.0"
+  marqdo: ">=3.1.1-beta.2,<4.0.0"
 dependencies:
   net:
     path: "./deps/net"
