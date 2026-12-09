@@ -20,8 +20,6 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-/// Current tool API revision this binary implements.
-pub const API_REVISION: &str = "1";
 /// Wall-clock budget for one static Analysis invocation.
 pub const ANALYSIS_TIMEOUT: Duration = Duration::from_secs(120);
 /// Version probe budget.
@@ -39,7 +37,6 @@ pub struct CoreIdentity {
     pub version: String,
     /// `sha256:` + lowercase hex of the exact binary bytes.
     pub binary_digest: String,
-    pub api_revision: Option<String>,
 }
 
 impl CoreIdentity {
@@ -66,18 +63,6 @@ pub struct AnalysisBytes {
 impl CoreCli {
     /// Locate and verify the core CLI. Never scans `PATH`.
     pub fn locate(explicit: Option<&Path>) -> Result<Self, KnowledgeError> {
-        let api_revision = std::env::var("MARQDO_API_REVISION").ok();
-        if let Some(revision) = &api_revision {
-            if revision != API_REVISION {
-                return Err(KnowledgeError::environment(
-                    code::ANALYSIS_UNSUPPORTED,
-                    format!(
-                        "tool API revision {revision} is not supported; this build requires revision {API_REVISION}"
-                    ),
-                )
-                .with_hint("launch this tool through `marqdo knowledge` with a matching core CLI"));
-            }
-        }
         let explicit_path = explicit.map(Path::to_path_buf);
         let env_path = std::env::var_os("MARQDO_BIN").map(PathBuf::from);
         let candidate = match (explicit_path, env_path) {
@@ -86,12 +71,6 @@ impl CoreCli {
             (None, None) => None,
         };
         let Some(candidate) = candidate else {
-            if api_revision.is_some() {
-                return Err(KnowledgeError::environment(
-                    code::CORE_CLI_MISSING,
-                    "MARQDO_BIN is not set; the core CLI path is unknown",
-                ));
-            }
             return Err(KnowledgeError::environment(
                 code::NOT_LAUNCHED_BY_MARQDO,
                 "core CLI path is unknown",
@@ -138,7 +117,6 @@ impl CoreCli {
             identity: CoreIdentity {
                 version,
                 binary_digest,
-                api_revision,
             },
         })
     }
@@ -376,7 +354,6 @@ mod tests {
             identity: CoreIdentity {
                 version: "0".into(),
                 binary_digest: "sha256:0".into(),
-                api_revision: None,
             },
         };
         let error = cli

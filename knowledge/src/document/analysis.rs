@@ -9,6 +9,7 @@
 
 use super::ast::AstNode;
 use super::core_cli::{AnalysisBytes, CoreCli, CoreIdentity};
+use super::extensions::{reject_duplicate_keys, validate_extensions, Extensions};
 use super::markdown;
 use super::{
     AnalysisFacts, AnalysisReferenceFact, AnchorFact, CallFact, DocumentFacts, FunctionFact,
@@ -20,7 +21,6 @@ use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
 
 pub const ANALYSIS_SCHEMA: &str = "marqdo.analysis";
-pub const ANALYSIS_REVISION: u64 = 3;
 pub const MARKDOWN_PROFILE: &str = "marqdo.md.v1";
 const MAX_EXPRESSION_DEPTH: usize = 256;
 const MAX_MODULES: usize = 100_000;
@@ -34,11 +34,12 @@ const MAX_AST_NODES: usize = 2_000_000;
 #[serde(deny_unknown_fields)]
 pub struct Artifact {
     pub schema: String,
-    pub schema_version: u64,
     pub producer: Producer,
     pub project: Project,
     pub modules: Vec<Module>,
     pub diagnostics: Vec<AnalysisDiagnostic>,
+    #[serde(default)]
+    pub extensions: Extensions,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -340,6 +341,8 @@ pub struct AnalysisDiagnostic {
     pub code: String,
     pub message: String,
     pub hints: Vec<String>,
+    #[serde(default)]
+    pub extensions: Extensions,
 }
 
 // ---------------------------------------------------------------------------
@@ -598,6 +601,13 @@ fn merge_module(
 /// not just the first, so a bad producer is easy to diagnose.
 pub fn parse_and_validate(bytes: &[u8]) -> Result<Artifact, DiagnosticSet> {
     let mut problems = DiagnosticSet::new();
+    if let Err(message) = reject_duplicate_keys(bytes) {
+        problems.push(Diagnostic::error(
+            code::ANALYSIS_INVALID,
+            format!("Analysis artifact is rejected: {message}"),
+        ));
+        return Err(problems);
+    }
     let value: serde_json::Value = match serde_json::from_slice(bytes) {
         Ok(value) => value,
         Err(error) => {
@@ -608,12 +618,23 @@ pub fn parse_and_validate(bytes: &[u8]) -> Result<Artifact, DiagnosticSet> {
             return Err(problems);
         }
     };
+    if value.get("schema_version").is_some() {
+        problems.push(
+            Diagnostic::error(
+                code::ANALYSIS_UNSUPPORTED,
+                "Analysis artifact carries the retired `schema_version` member; the current \
+                 marqdo.analysis contract has no protocol version and is never dual-read",
+            )
+            .with_hint("regenerate Analysis with the current marqdo CLI, reinstall the knowledge Tool and rebuild"),
+        );
+        return Err(problems);
+    }
     let artifact: Artifact = match serde_json::from_value(value) {
         Ok(artifact) => artifact,
         Err(error) => {
             problems.push(Diagnostic::error(
                 code::ANALYSIS_INVALID,
-                format!("Analysis artifact does not match the revision-3 closed shape: {error}"),
+                format!("Analysis artifact does not match the current marqdo.analysis closed shape: {error}"),
             ));
             return Err(problems);
         }
@@ -640,14 +661,15 @@ fn validate_semantics(artifact: &Artifact) -> Vec<Diagnostic> {
             artifact.schema
         )));
     }
-    if artifact.schema_version != ANALYSIS_REVISION {
-        issues.push(Diagnostic::error(
-            code::ANALYSIS_UNSUPPORTED,
-            format!(
-                "Analysis revision {} is not supported; this build requires revision {ANALYSIS_REVISION}",
-                artifact.schema_version
-            ),
-        ));
+    if let Err(message) = validate_extensions("analysis", &artifact.extensions) {
+        issues.push(Diagnostic::error(code::ANALYSIS_INVALID, message));
+    }
+    for diagnostic in &artifact.diagnostics {
+        if let Err(message) =
+            validate_extensions("diagnostics[].extensions", &diagnostic.extensions)
+        {
+            issues.push(Diagnostic::error(code::ANALYSIS_INVALID, message));
+        }
     }
     if artifact.producer.name != "marqdo" {
         issues.push(error("producer.name must be `marqdo`"));
@@ -2082,6 +2104,8 @@ mod tests {
 
     const FIXTURE: &str = include_str!("../../tests/fixtures/analysis/mechanics.json");
     const LAZY_FIXTURE: &str = include_str!("../../tests/fixtures/analysis/lazy-log.json");
+    const RETIRED_FIXTURE: &str =
+        include_str!("../../tests/fixtures/analysis/retired/mechanics.json");
 
     fn valid() -> Artifact {
         parse_and_validate(FIXTURE.as_bytes()).expect("committed Analysis fixture must validate")
@@ -2102,7 +2126,6 @@ mod tests {
     fn committed_fixture_parses_and_validates() {
         let artifact = valid();
         assert_eq!(artifact.schema, ANALYSIS_SCHEMA);
-        assert_eq!(artifact.schema_version, ANALYSIS_REVISION);
         assert_eq!(artifact.modules.len(), 1);
         assert!(artifact.modules[0]
             .functions
@@ -2207,13 +2230,56 @@ mod tests {
     }
 
     #[test]
-    fn wrong_schema_revision_is_rejected() {
+    fn retired_committed_artifact_is_rejected() {
+        let problems = parse_and_validate(RETIRED_FIXTURE.as_bytes()).unwrap_err();
+        let diagnostic = problems
+            .iter()
+            .find(|diagnostic| diagnostic.code == code::ANALYSIS_UNSUPPORTED)
+            .expect("retired committed fixture is unsupported");
+        assert!(diagnostic.message.contains("schema_version"));
+    }
+
+    #[test]
+    fn retired_schema_version_member_is_rejected() {
         let problems = expect_invalid(tampered(|value| {
-            value["schema_version"] = serde_json::json!(2);
+            value["schema_version"] = serde_json::json!(3);
         }));
+        let diagnostic = problems
+            .iter()
+            .find(|diagnostic| diagnostic.code == code::ANALYSIS_UNSUPPORTED)
+            .expect("retired version member is unsupported");
+        assert!(diagnostic.message.contains("schema_version"));
+        assert!(diagnostic
+            .hints
+            .iter()
+            .any(|hint| hint.contains("regenerate")));
+    }
+
+    #[test]
+    fn duplicate_keys_and_extensions_fail_closed() {
+        let duplicate = FIXTURE.replacen(
+            "\"schema\": \"marqdo.analysis\",",
+            "\"schema\": \"marqdo.analysis\", \"schema\": \"marqdo.analysis\",",
+            1,
+        );
+        let problems = parse_and_validate(duplicate.as_bytes()).unwrap_err();
         assert!(problems
             .iter()
-            .any(|diagnostic| diagnostic.code == code::ANALYSIS_UNSUPPORTED));
+            .any(|diagnostic| diagnostic.message.contains("重复键")));
+
+        let mut optional = tampered(|value| {
+            value["extensions"] = serde_json::json!({
+                "com.example.metrics": {"critical": false, "data": {"n": 1}}
+            });
+        });
+        parse_and_validate(&serde_json::to_vec(&optional).unwrap())
+            .expect("unknown non-critical extension is optional");
+
+        optional["extensions"]["com.example.metrics"]["critical"] = serde_json::json!(true);
+        let problems = parse_and_validate(&serde_json::to_vec(&optional).unwrap()).unwrap_err();
+        assert!(problems
+            .iter()
+            .any(|diagnostic| diagnostic.message.contains("com.example.metrics")));
     }
 
     #[test]

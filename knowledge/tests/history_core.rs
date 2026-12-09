@@ -34,7 +34,7 @@ fn project_a() -> PathBuf {
     project(&[
         (
             "marqdo.yaml",
-            "project:\n  name: history-core-demo\n  version: 0.1.0\n  marqdo: \">=3.1.0-beta.1,<4.0.0\"\ndependencies: {}\n",
+            "project:\n  name: history-core-demo\n  version: 0.1.0\n  marqdo: \">=3.1.1-beta.2,<4.0.0\"\ndependencies: {}\n",
         ),
         (
             "normal/quantum.mq.md",

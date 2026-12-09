@@ -1,9 +1,8 @@
 {
   "schema": "marqdo.analysis",
-  "schema_version": 3,
   "producer": {
     "name": "marqdo",
-    "version": "3.0.0-rc.4",
+    "version": "3.1.1-beta.2",
     "markdown_profile": "marqdo.md.v1"
   },
   "project": {
@@ -11,8 +10,12 @@
     "identity_kind": "manifest",
     "entry_module_id": "root:demo@0.1.0::physics/mechanics.mq.md",
     "lock_digest": "",
-    "manifest_digest": "sha256:ee4f20fb5156741127f6a4d947b73b9a8f9700a368992974601a958861939a82",
-    "stdlib": null,
+    "manifest_digest": "sha256:cc2be89a81e0971ab40b53312a136db8b40a904b4ce9dd23c580982e4948c907",
+    "stdlib": {
+      "version": "3.1.1-beta.2",
+      "digest": "sha256:4e47b0ff4b1e17d252cc74f20837014298fed4831050d65ca0c69f9cbdac55e9",
+      "instance_id": "std:marqdo-stdlib@3.1.1-beta.2#4e47b0ff4b1e17d252cc74f20837014298fed4831050d65ca0c69f9cbdac55e9"
+    },
     "extensions": []
   },
   "modules": [

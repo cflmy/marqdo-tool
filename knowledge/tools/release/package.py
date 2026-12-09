@@ -32,7 +32,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 TARGET = "x86_64-unknown-linux-gnu"
 CORE_BASELINE = (
-    "cflmy/marqdo-cli@4bbefc92449ee480c8a2c89b0308feb4cda8d0e7 (3.0.0-rc.4)"
+    "cflmy/marqdo-cli@97fc603da8cb0fa4bd62a161ba7e869331c89102 (3.1.1-beta.2)"
 )
 COPY_FILES = (
     "README.md",
@@ -102,8 +102,21 @@ def check_version_consistency(version: str) -> None:
         fail("packaging/tool.json version does not match Cargo.toml")
     if tool.get("entrypoint") != "bin/marqdo-knowledge":
         fail("packaging/tool.json entrypoint must be bin/marqdo-knowledge")
-    if tool.get("requires") != {"api_revision": 1, "analysis": 3}:
-        fail("packaging/tool.json requires must be exactly api_revision 1 / analysis 3")
+    for retired in ("schema_version", "api_revision", "generation"):
+        if retired in tool:
+            fail(f"packaging/tool.json must not carry the retired {retired!r} member")
+    requires = tool.get("requires")
+    if not isinstance(requires, dict) or set(requires) != {"protocols"}:
+        fail("packaging/tool.json requires must contain only `protocols`")
+    protocols = requires["protocols"]
+    if not isinstance(protocols, dict) or not protocols:
+        fail("packaging/tool.json must declare the protocol capabilities it consumes")
+    for identity, capability in protocols.items():
+        if identity == "marqdo.cli-tool":
+            fail("a Tool cannot depend on its own boundary")
+        features = capability.get("features")
+        if not isinstance(features, list) or features != sorted(set(features)):
+            fail(f"{identity} features must be a sorted unique list")
     spec = (ROOT / "spec/knowledge.md").read_text(encoding="utf-8")
     if f'"version": "{version}"' not in spec:
         fail("spec/knowledge.md tool identity version is stale")
@@ -207,9 +220,13 @@ def build_stage(stage: Path, version: str, source_sha: str, commit_time: datetim
         "source_sha": source_sha,
         "commit_time_utc": commit_time.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "protocols": {
-            "cli_tool": 1,
-            "tool_api_revision": 1,
-            "analysis": 3,
+            "marqdo.cli-tool": {},
+            "marqdo.analysis": {
+                "features": [
+                    "marqdo.analysis.document_ast",
+                    "marqdo.analysis.function_signature",
+                ]
+            },
             "sqlite_schema": 1,
             "okf": "0.3",
         },

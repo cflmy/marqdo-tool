@@ -9,6 +9,7 @@ pub mod analysis;
 pub mod ast;
 pub mod core_cli;
 pub mod discovery;
+pub mod extensions;
 pub mod markdown;
 pub mod okf;
 

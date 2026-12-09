@@ -1,3 +1,19 @@
+## 3.1.1-beta.1
+
+- Adopt the CLI `3.1.1-beta.2` versionless public Analysis contract (ADR-0077):
+  `check --emit` artifacts no longer carry `schema_version`; the reader rejects
+  retired versioned artifacts with a regenerate/reinstall/rebuild hint and never
+  probes or dual-reads.
+- `tool.json` now uses `requires.protocols` and declares only the consumed
+  `marqdo.analysis.document_ast` and `marqdo.analysis.function_signature`
+  capabilities; the retired `api_revision`/`analysis` members are removed and
+  `MARQDO_API_REVISION` is no longer read.
+- Validate the bounded Analysis/diagnostic `extensions` wrapper, capability
+  identity, criticality, duplicate keys and budgets; unknown non-critical
+  capabilities are skipped, unknown critical ones reject the artifact.
+- Regenerate both committed Analysis fixtures with the fixed `3.1.1-beta.2` CLI;
+  the rc.4 / 3.1.0-beta.1 artifacts are retained only as retired negatives.
+
 ## 3.1.0-beta.3
 
 - `check`/`query` verify freshness against the compile scope recorded in the

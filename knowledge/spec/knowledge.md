@@ -1,6 +1,6 @@
 # marqdo-knowledge public contract
 
-Status: current contract for the `0.1.0-beta` line (no stable-version claim). The normative
+Status: current contract for the `3.1.1-beta` line (no stable-version claim). The normative
 development specification is `marqdo-knowledge-development.md`; this file
 records the exact contract this repository implements. Where the two differ,
 the development specification wins and this file must be corrected in place —
@@ -11,12 +11,20 @@ there is never a second active contract.
 ```json
 {
   "schema": "marqdo.cli-tool",
-  "schema_version": 1,
   "name": "marqdo-knowledge",
-  "version": "3.1.0-beta.3",
+  "version": "3.1.1-beta.1",
   "command": "knowledge",
   "entrypoint": "bin/marqdo-knowledge",
-  "requires": {"api_revision": 1, "analysis": 3}
+  "requires": {
+    "protocols": {
+      "marqdo.analysis": {
+        "features": [
+          "marqdo.analysis.document_ast",
+          "marqdo.analysis.function_signature"
+        ]
+      }
+    }
+  }
 }
 ```
 

@@ -8,7 +8,7 @@
 - catalog ID：`knowledge`；父级：根；角色：tool；状态：active。
 - 职责/本仓拥有：确定性离线知识编译/检索与文档投影
 - 本仓不拥有：Markdown/语言 parser、CLI 核心、其它业务实现
-- 权威输入/合同：CLI 公开 Analysis 3；`MARQDO_BIN` 与项目输入
+- 权威输入/合同：当前无版本 `marqdo.analysis`；`MARQDO_BIN` 与项目输入
 
 ## 2. 必做 / 禁止
 
@@ -27,7 +27,7 @@
 ## 3. 构建、测试与证据
 
 - CI/验收入口：`scripts/ci.sh`（非交互、失败非零、不打印秘密、只写声明输出；构建与发布权限分离）。
-- 输入与依赖：CLI 公开 Analysis 3；`MARQDO_BIN` 与项目输入
+- 输入与依赖：当前无版本 `marqdo.analysis`；`MARQDO_BIN` 与项目输入
 - 交付：Tool bundle + `tool.json` 与知识投影验收证据
 - 证据：候选 SHA、依赖/制品 SHA-256、平台/工具链、命令与退出码、日志位置、测试范围；FAIL/UNVERIFIED 不得写成 PASS。
 

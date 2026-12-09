@@ -23,7 +23,7 @@ fn write_project(root: &Path) {
     std::fs::create_dir_all(root.join("physics")).unwrap();
     std::fs::write(
         root.join("marqdo.yaml"),
-        "project:\n  name: demo\n  version: 0.1.0\n  marqdo: \">=3.1.0-beta.1,<4.0.0\"\ndependencies: {}\n",
+        "project:\n  name: demo\n  version: 0.1.0\n  marqdo: \">=3.1.1-beta.2,<4.0.0\"\ndependencies: {}\n",
     )
     .unwrap();
     std::fs::write(
@@ -52,7 +52,7 @@ fn real_core_cli_emits_a_valid_analysis_artifact() {
         .emit_analysis(temp.path(), "physics/mechanics.mq.md")
         .unwrap();
     let artifact = analysis::parse_and_validate(&emitted.bytes).unwrap();
-    assert_eq!(artifact.schema_version, 3);
+    assert_eq!(artifact.schema, analysis::ANALYSIS_SCHEMA);
     assert!(artifact
         .modules
         .iter()

@@ -154,7 +154,7 @@ fn mixed_project_uses_real_analysis_when_available() {
     let root = project(&[
         (
             "marqdo.yaml",
-            "project:\n  name: demo\n  version: 0.1.0\n  marqdo: \">=3.1.0-beta.1,<4.0.0\"\ndependencies: {}\n",
+            "project:\n  name: demo\n  version: 0.1.0\n  marqdo: \">=3.1.1-beta.2,<4.0.0\"\ndependencies: {}\n",
         ),
         (
             "physics/mechanics.mq.md",

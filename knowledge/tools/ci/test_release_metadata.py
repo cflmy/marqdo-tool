@@ -39,12 +39,20 @@ def main() -> int:
     tool = json.loads((ROOT / "packaging/tool.json").read_text(encoding="utf-8"))
     expected = {
         "schema": "marqdo.cli-tool",
-        "schema_version": 1,
         "name": "marqdo-knowledge",
         "version": version,
         "command": "knowledge",
         "entrypoint": "bin/marqdo-knowledge",
-        "requires": {"api_revision": 1, "analysis": 3},
+        "requires": {
+            "protocols": {
+                "marqdo.analysis": {
+                    "features": [
+                        "marqdo.analysis.document_ast",
+                        "marqdo.analysis.function_signature",
+                    ]
+                }
+            }
+        },
     }
     if tool != expected:
         fail(f"packaging/tool.json is not the current exact manifest: {tool}")
@@ -52,7 +60,7 @@ def main() -> int:
     spec = (ROOT / "spec/knowledge.md").read_text(encoding="utf-8")
     if f'"version": "{version}"' not in spec:
         fail("spec/knowledge.md tool identity version is stale")
-    if '"requires": {"api_revision": 1, "analysis": 3}' not in spec:
+    if '"marqdo.analysis.document_ast"' not in spec or '"marqdo.analysis.function_signature"' not in spec:
         fail("spec/knowledge.md requirements are stale")
 
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")

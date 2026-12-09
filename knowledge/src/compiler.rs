@@ -641,16 +641,11 @@ fn check_launch_context(
     if core.is_some() || no_marqdo_documents {
         return Ok(());
     }
-    if std::env::var_os("MARQDO_API_REVISION").is_none() {
-        return Err(KnowledgeError::environment(
-            code::NOT_LAUNCHED_BY_MARQDO,
-            "this tool is not running through the marqdo CLI dispatcher",
-        )
-        .with_hint(
-            "launch through `marqdo knowledge ...` or pass --marqdo-bin PATH for development",
-        ));
-    }
-    Ok(())
+    Err(KnowledgeError::environment(
+        code::NOT_LAUNCHED_BY_MARQDO,
+        "this tool is not running through the marqdo CLI dispatcher",
+    )
+    .with_hint("launch through `marqdo knowledge ...` or pass --marqdo-bin PATH for development"))
 }
 
 // ---------------------------------------------------------------------------

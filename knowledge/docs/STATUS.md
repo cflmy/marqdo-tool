@@ -1,11 +1,22 @@
 # Status
 
-Last updated: 2026-12-08 (release line `3.1.0-beta.3`, issue #28).
+Last updated: 2026-12-09 (release line `3.1.1-beta.1`, versionless Analysis).
 Evidence-based: this file lists what the code does and what was actually
 executed. Anything not listed as verified is **NOT RUN** and must not be claimed
 as passing.
 
-## Release state
+## Current baseline (2026-12-09)
+
+| Item | Value |
+| --- | --- |
+| Knowledge version | `3.1.1-beta.1` (beta; independent release) |
+| Upstream CLI | Marqdo `3.1.1-beta.2`, public source `97fc603da8cb0fa4bd62a161ba7e869331c89102` |
+| Analysis contract | `marqdo.analysis` with no protocol version; consumes `document_ast` and `function_signature` |
+| Tool manifest | `requires.protocols` only; no `schema_version`, `api_revision` or `analysis` |
+| Fixtures | `tests/fixtures/analysis/*.json` regenerated with the fixed beta.2 CLI; `retired/` holds fail-closed negatives |
+| Executed gates | fmt/clippy/test + real-CLI core lane + package/cold-install; exact commands and counts in the component PR |
+
+## Historical release state (superseded 2026-12-09)
 
 > Historical note: the block below records the internal `0.1.0-beta` line. The
 > current independent release line is `3.1.0-beta.N`; the latest published

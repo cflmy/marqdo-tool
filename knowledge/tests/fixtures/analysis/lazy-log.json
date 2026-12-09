@@ -1,9 +1,8 @@
 {
   "schema": "marqdo.analysis",
-  "schema_version": 3,
   "producer": {
     "name": "marqdo",
-    "version": "3.1.0-beta.1",
+    "version": "3.1.1-beta.2",
     "markdown_profile": "marqdo.md.v1"
   },
   "project": {
@@ -11,8 +10,12 @@
     "identity_kind": "manifest",
     "entry_module_id": "root:history-log-demo@0.1.0::history/2026-12-08-session.mq.md",
     "lock_digest": "",
-    "manifest_digest": "sha256:eca2930554444df23b6b5fddc9d7a58c820572a1ea3119e2bcc8b50b6af05250",
-    "stdlib": null,
+    "manifest_digest": "sha256:936334b46c2e9d090a2ce19e00b65a5a000139a2267f2e36932da86eb46e8469",
+    "stdlib": {
+      "version": "3.1.1-beta.2",
+      "digest": "sha256:4e47b0ff4b1e17d252cc74f20837014298fed4831050d65ca0c69f9cbdac55e9",
+      "instance_id": "std:marqdo-stdlib@3.1.1-beta.2#4e47b0ff4b1e17d252cc74f20837014298fed4831050d65ca0c69f9cbdac55e9"
+    },
     "extensions": []
   },
   "modules": [

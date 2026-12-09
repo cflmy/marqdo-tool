@@ -38,15 +38,15 @@ marqdo knowledge query '上次失败的原因' --root project/history
 
 ## Release
 
-Current release: **`3.1.0-beta.3`** (beta channel, Linux x86_64). See
-[`CHANGELOG.md`](CHANGELOG.md) and
-[`docs/releases/3.1.0-beta.3.md`](docs/releases/3.1.0-beta.3.md) for what is
+Current release: **`3.1.1-beta.1`** (beta channel; Linux/Windows/macOS builds).
+See [`CHANGELOG.md`](CHANGELOG.md) and
+[`docs/releases/3.1.1-beta.1.md`](docs/releases/3.1.1-beta.1.md) for what is
 included and what is explicitly NOT done. CI/CD configuration is described in
 [`docs/ci.md`](docs/ci.md); the release procedure is in
 [`docs/releasing.md`](docs/releasing.md).
 
 The first stable-version gate is not claimed. The implemented vertical path is
-compile/check/query over plain Markdown, Marqdo Analysis v3 and OKF v0.3, with a
+compile/check/query over plain Markdown, the current versionless `marqdo.analysis` and OKF v0.3, with a
 single rebuildable SQLite projection, exact/lexical/fuzzy/graph/semantic
 channels, slices and explicit opt-in embeddings. [`docs/STATUS.md`](docs/STATUS.md)
 is the authoritative capability matrix including **NOT RUN** items (real-model
