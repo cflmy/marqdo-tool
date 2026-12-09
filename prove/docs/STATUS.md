@@ -5,18 +5,32 @@ plan, not a test report template, and not a release announcement. Anything not
 listed here is unverified, regardless of what `docs/DEVELOPMENT.md` describes as
 the target design.
 
-## Snapshot
+## Current baseline (2026-12-09)
+
+| Item | Value |
+| --- | --- |
+| Prove version | `3.1.1-beta.1` (beta; independent release) |
+| Upstream CLI | Marqdo `3.1.1-beta.2`, public source `97fc603da8cb0fa4bd62a161ba7e869331c89102`, archive `sha256:8d1f9034…4567` |
+| Analysis contract | `marqdo.analysis` with no protocol version; consumes `document_ast` and `function_signature` |
+| Tool manifest | `requires.protocols` only; no `schema_version`, `api_revision` or `analysis` |
+| Executed local gates | fmt/clippy/test PASS; real CLI `tool install/dispatch/remove` PASS; see the component PR for exact counts |
+| Platform | Linux x86_64 verified locally; GitHub Actions builds Linux/Windows/macOS |
+
+The sections below record the earlier `0.1.0-beta.1` / rc.4–rc.6 line and are
+**historical**; they do not describe the current contract.
+
+## Historical snapshot (superseded 2026-12-09)
 
 | Item | Value |
 | --- | --- |
 | Repository | `marqdo-prove` (this tree) |
 | Commit at evidence time | see `git log` on this tree (the status file is updated in the same commit as the evidence) |
 | Prove version | `0.1.0-beta.1` (beta release; see `docs/RELEASE.md`) |
-| Tool manifest | `tool.json`: `requires.api_revision: 1`, `requires.analysis: 3` |
+| Tool manifest (historical) | `tool.json`: `requires.api_revision: 1`, `requires.analysis: 3` |
 | Platform | Linux x86_64, 8 vCPU, 14 GiB RAM, no network during checks |
 | Rust | `rustc 1.100.0` / `cargo 1.100.0` (local toolchain) |
 | Upstream CLI | Marqdo `3.0.0-rc.4` (`marqdo-cli` commit `4bbefc9`, release binary) |
-| Analysis contract | `marqdo.analysis` `schema_version: 3` (the merged public Analysis boundary, ADR-0069), consumed only through `check --emit` |
+| Analysis contract (historical) | `marqdo.analysis` `schema_version: 3`, superseded by ADR-0077; current builds reject it |
 
 ## Fixed Lean backend
 

@@ -51,7 +51,7 @@ Marqdo 是以 Markdown AST 为语法基础的语言。同一份 `.mq.md` 可以�
 | 来源（相对于上游 SHA） | 现行事实 |
 | --- | --- |
 | `docs/adr/0068-single-current-public-contracts.md`、`docs/architecture/PROTOCOL_CONVERGENCE_POLICY.md` | 稳定版之前每个真实边界仅一套现行契约；拒绝旧格式，不探测版本、不兼容旧实现 |
-| `spec/cli-tool.md`、`crates/cli/src/tool.rs` | 独立可执行 Tool；manifest `requires.api_revision: 1`、可选精确 `analysis: 3`；继承 `MARQDO_BIN` 和 `MARQDO_API_REVISION` |
+| `spec/cli-tool.md`、`crates/cli/src/tool.rs` | 独立可执行 Tool；manifest 用 `schema: marqdo.cli-tool` + `requires.protocols` 声明实际能力；继承 `MARQDO_BIN`，无 `MARQDO_API_REVISION` |
 | `spec/analysis.md`、`crates/cli/src/analysis.rs` | `check --emit PATH` 静态输出 `marqdo.analysis` rev 3；函数参数、语句/表达式、calls、imports、references、formula/code resources；`effects:["unknown"]` 不是纯度证明 |
 | `spec/mapping.md`、`spec/markdown-profile.md` | `@exec`/`@knowledge` 是现有模式；知识区域、公式、表格、链接、代码块惰性；公式资源并非数学语义 AST；不得把原始 Markdown 正则解析为程序 |
 | `spec/evaluation.md`、`spec/references.md` | Int 任意精度；`/` 返回 Float；`//` floor，`%` 随除数符号；运行预算；Markdown link 不等于 import/call |
@@ -77,21 +77,29 @@ Marqdo 是以 Markdown AST 为语法基础的语言。同一份 `.mq.md` 可以�
 
 ### 2.3 接入规则
 
-`tool.json`（目标清单，版本示意）：
+`tool.json`（当前清单）：
 
 ```json
 {
   "schema": "marqdo.cli-tool",
-  "schema_version": 1,
-  "name": "marqdo-prove",
-  "version": "0.1.0",
+  "name": "marqdo.prove",
+  "version": "3.1.1-beta.1",
   "command": "prove",
   "entrypoint": "bin/marqdo-prove",
-  "requires": { "api_revision": 1, "analysis": 3 }
+  "requires": {
+    "protocols": {
+      "marqdo.analysis": {
+        "features": [
+          "marqdo.analysis.document_ast",
+          "marqdo.analysis.function_signature"
+        ]
+      }
+    }
+  }
 }
 ```
 
-安装：`marqdo tool install PATH`；分发的 `PATH` 包含清单、可执行文件及固定验证后端。通过 `MARQDO_BIN`（绝对路径）启动 `check ENTRY --emit TEMP`，不经 shell；检查退出码和文件大小，严格验证唯一现行 schema、profile、所有相关字段、source digest、owner/span、身份和上下文。实际字段名以原 Issue 合并后的现行 spec/schema 为准，Prove 在一次集成中替换类型和 fixtures；不得保留兼容旧 revision 3 shape 的 reader。缺少新必需字段即报 `upstream.contract`，提示安装与构建相匹配的 CLI。没有 Observation 依赖；不调用 `run` / `call` 进行证明。仅测试环境可调用真实 CLI 做语义对照。
+安装：`marqdo tool install PATH`；分发的 `PATH` 包含清单、可执行文件及固定验证后端。通过 `MARQDO_BIN`（绝对路径）启动 `check ENTRY --emit TEMP`，不经 shell；检查退出码和文件大小，严格验证唯一现行 schema、profile、所有相关字段、source digest、owner/span、身份和上下文。实际字段名以原 Issue 合并后的现行 spec/schema 为准，Prove 在一次集成中替换类型和 fixtures；不得保留兼容旧 revision 3 shape 的 reader。缺少新必需字段、出现已退役版本成员或未识别的关键扩展即报 `upstream.contract`，提示用当前 CLI 重新生成并重装 Tool。没有 Observation 依赖；不调用 `run` / `call` 进行证明。仅测试环境可调用真实 CLI 做语义对照。
 
 ## 3. 原生文档约定：唯一目标、唯一链接入口
 

@@ -90,7 +90,7 @@ lean/            pinned Lean project (`lean-toolchain`, `lake-manifest.json`)
 examples/        author-facing `.mq.md` fixtures used by the tests
 tests/           real-CLI integration, formula/model contracts, acceptance
 docs/            the specification and executed-evidence status
-tool.json        Marqdo CLI Tool manifest (api_revision 1, analysis 3)
+tool.json        Marqdo CLI Tool manifest (versionless marqdo.analysis + named features)
 ```
 
 ## Build

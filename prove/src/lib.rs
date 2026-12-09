@@ -20,6 +20,7 @@
 pub mod analysis;
 pub mod certificate;
 pub mod document;
+pub mod extensions;
 pub mod formula;
 pub mod lean;
 pub mod linker;
@@ -33,10 +34,13 @@ pub const TOOL_NAME: &str = "marqdo-prove";
 /// Version of the proof bundle contract emitted by this build.
 pub const PROOF_SCHEMA: &str = "marqdo.proof";
 pub const PROOF_SCHEMA_VERSION: u64 = 1;
-/// Revision of the upstream `marqdo.analysis` contract this build requires.
-pub const REQUIRED_ANALYSIS_REVISION: u64 = 3;
-/// Revision of the upstream CLI Tool contract this build declares.
-pub const REQUIRED_API_REVISION: u64 = 1;
+/// Stable public Analysis identity this build consumes (no protocol version).
+pub const ANALYSIS_PROTOCOL: &str = "marqdo.analysis";
+/// Named `marqdo.analysis` capabilities this build actually consumes.
+pub const ANALYSIS_FEATURES: &[&str] = &[
+    "marqdo.analysis.document_ast",
+    "marqdo.analysis.function_signature",
+];
 
 /// Build-time source commit, embedded by the release build.
 pub const BUILD_SOURCE_SHA: Option<&str> = option_env!("MARQDO_BUILD_SOURCE_SHA");
@@ -63,9 +67,13 @@ pub fn build_info() -> serde_json::Value {
             "family": std::env::consts::FAMILY,
         },
         "protocols": {
-            "analysis": REQUIRED_ANALYSIS_REVISION,
-            "cli_tool_api": REQUIRED_API_REVISION,
-            "proof_schema": PROOF_SCHEMA_VERSION,
+            "marqdo.analysis": {
+                "features": ANALYSIS_FEATURES,
+            },
+            "marqdo.proof": {
+                "identity": PROOF_SCHEMA,
+                "format_version": PROOF_SCHEMA_VERSION,
+            },
         },
         "backend": {
             "kind": "lean4+mathlib",
@@ -359,8 +367,14 @@ mod build_info_tests {
         assert_eq!(value["schema_version"], 1);
         assert_eq!(value["product"], TOOL_NAME);
         assert_eq!(value["version"], env!("CARGO_PKG_VERSION"));
-        assert_eq!(value["protocols"]["analysis"], REQUIRED_ANALYSIS_REVISION);
-        assert_eq!(value["protocols"]["proof_schema"], PROOF_SCHEMA_VERSION);
+        assert_eq!(
+            value["protocols"]["marqdo.analysis"]["features"],
+            serde_json::json!(ANALYSIS_FEATURES)
+        );
+        assert_eq!(
+            value["protocols"]["marqdo.proof"]["format_version"],
+            PROOF_SCHEMA_VERSION
+        );
         assert_eq!(value["backend"]["bundled"], false);
         assert!(value["platform"]["os"].is_string());
         assert!(value["backend"]["lean_toolchain"].is_string());

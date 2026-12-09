@@ -1,6 +1,10 @@
 # Release notes and procedure (beta)
 
-Current release: **`v0.1.0-beta.1`** (beta, not a stable release).
+Current release line: **`3.1.1-beta.1`** (beta, not a stable release), built
+against CLI `3.1.1-beta.2` and the versionless `marqdo.analysis` contract.
+The older `v0.1.0-beta.1` sections below are **historical** and are kept for
+audit only.
+
 Normative design: [`DEVELOPMENT.md`](DEVELOPMENT.md). Executed evidence:
 [`STATUS.md`](STATUS.md). This file records the release identity, how the beta
 was produced, what CI covers, and what remains before a stable release.
@@ -9,14 +13,14 @@ was produced, what CI covers, and what remains before a stable release.
 
 The first real proof pipeline for Marqdo knowledge documents:
 
-- `check`: select proof units from real `marqdo.analysis` revision 3, resolve
+- `check`: select proof units from the current versionless `marqdo.analysis`, resolve
   declared local theorem/program-model links exactly, prove the bounded integer
   propositions on the pinned Lean 4.36 + Mathlib backend, verify through an
   independent kernel replay path, and publish content-addressed proof bundles.
 - `replay`: re-verify a saved bundle against the current sources and the fixed
   environment without proof search.
-- `marqdo tool install` compatible bundle (`tool.json`, `api_revision: 1`,
-  `analysis: 3`).
+- `marqdo tool install` compatible bundle (`tool.json`, `schema: marqdo.cli-tool`,
+  `requires.protocols` with the consumed Analysis features).
 
 It is a beta because the full release gates in `DEVELOPMENT.md` §13–§14 are
 **not** all met. Missing or partial items are listed in §6 below; the honest
@@ -31,7 +35,7 @@ evidence, including failed environment experiments, is in [`STATUS.md`](STATUS.m
 | Artifact | tool bundle directory `marqdo-prove-tool/` (`bin/marqdo-prove`, `tool.json`, pinned `lean/` project) |
 | Archive | `marqdo-prove-v0.1.0-beta.1-x86_64-unknown-linux-gnu-tool.tar.gz` + `SHA256SUMS` |
 | Fixed backend | Lean `leanprover/lean4:v4.36.0` + Mathlib `fc4f59e577feb1a4956671bc04ac18aaaf8cd842` (pinned in `lean/`) |
-| Upstream CLI | Marqdo `3.0.0-rc.6` candidate (`63776735…`), Analysis revision 3; Tool API revision 1 |
+| Upstream CLI (historical) | Marqdo `3.0.0-rc.6` candidate (`63776735…`), Analysis revision 3; superseded by CLI `3.1.1-beta.2` and ADR-0077 |
 | Platform | Linux x86_64 |
 
 The bundle intentionally does **not** embed the Lean toolchain or Mathlib olean

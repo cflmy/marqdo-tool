@@ -1,9 +1,9 @@
 //! Upstream `marqdo check --emit` integration and strict Analysis validation.
 //!
 //! This module is the only place that talks to the `marqdo` CLI. It invokes the
-//! executable through `argv` (never a shell), reads the emitted
-//! `marqdo.analysis` revision 3 artifact, validates the *current* contract in
-//! full, and hands the rest of the tool typed data.
+//! executable through `argv` (never a shell), reads the emitted versionless
+//! `marqdo.analysis` artifact, validates the *current* contract in full, and
+//! hands the rest of the tool typed data.
 //!
 //! Two rules are load bearing:
 //!
@@ -24,9 +24,8 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
-use crate::{
-    codes, sha256_hex, Failure, Result, Span, REQUIRED_ANALYSIS_REVISION, REQUIRED_API_REVISION,
-};
+use crate::extensions::{reject_duplicate_keys, validate_extensions, Extensions};
+use crate::{codes, sha256_hex, Failure, Result, Span};
 
 // ---------------------------------------------------------------------------
 // Public typed view of one Analysis artifact
@@ -208,18 +207,6 @@ impl AnalysisBackend {
                 ),
             )
         })?;
-        if let Ok(revision) = std::env::var("MARQDO_API_REVISION") {
-            let parsed: i64 = revision.trim().parse().unwrap_or(-1);
-            if parsed != REQUIRED_API_REVISION as i64 {
-                return Err(Failure::new(
-                    codes::UPSTREAM_CONTRACT,
-                    format!(
-                        "CLI tool host API revision {revision} does not match required revision \
-                         {REQUIRED_API_REVISION}"
-                    ),
-                ));
-            }
-        }
         Ok(Self {
             marqdo_bin,
             work_dir,
@@ -502,18 +489,19 @@ fn kill_process_group(pid: u32) {
 }
 
 // ---------------------------------------------------------------------------
-// JSON DTOs: the exact public `marqdo.analysis` revision 3 shape
+// JSON DTOs: the current public `marqdo.analysis` shape (no protocol version)
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AnalysisFile {
     schema: String,
-    schema_version: u64,
     producer: Producer,
     project: Project,
     modules: Vec<RawModule>,
     diagnostics: Vec<RawDiagnostic>,
+    #[serde(default)]
+    extensions: Extensions,
 }
 
 #[derive(Debug, Deserialize)]
@@ -870,6 +858,8 @@ struct RawDiagnostic {
     code: String,
     message: String,
     hints: Vec<String>,
+    #[serde(default)]
+    extensions: Extensions,
 }
 
 // ---------------------------------------------------------------------------
@@ -883,23 +873,36 @@ fn parse_and_validate(bytes: &[u8], entry_path: &Path, root: &Path) -> Result<Sn
             format!("emitted Analysis is not valid UTF-8: {error}"),
         )
     })?;
-    let file: AnalysisFile = serde_json::from_str(text).map_err(|error| {
+    reject_duplicate_keys(bytes).map_err(contract_error)?;
+    let raw: serde_json::Value = serde_json::from_str(text).map_err(|error| {
         Failure::new(
             codes::UPSTREAM_CONTRACT,
-            format!("emitted Analysis does not match the current marqdo.analysis revision 3 shape: {error}"),
+            format!("emitted Analysis is not valid JSON: {error}"),
         )
-        .with_hint("install and build a matching Marqdo CLI (analysis revision 3)")
+        .with_hint("install and build a matching Marqdo CLI and regenerate Analysis")
+    })?;
+    if raw.get("schema_version").is_some() {
+        return contract(
+            "Analysis carries the retired `schema_version` member; the current marqdo.analysis \
+             contract has no protocol version and Prove does not probe, dual-read or fall back",
+        );
+    }
+    let file: AnalysisFile = serde_json::from_value(raw).map_err(|error| {
+        Failure::new(
+            codes::UPSTREAM_CONTRACT,
+            format!("emitted Analysis does not match the current marqdo.analysis shape: {error}"),
+        )
+        .with_hint("install and build a matching Marqdo CLI and regenerate Analysis")
     })?;
     let analysis_digest = sha256_hex(bytes);
 
     if file.schema != "marqdo.analysis" {
         return contract(format!("unexpected Analysis schema `{}`", file.schema));
     }
-    if file.schema_version != REQUIRED_ANALYSIS_REVISION {
-        return contract(format!(
-            "Analysis schema_version {} does not match required {REQUIRED_ANALYSIS_REVISION}",
-            file.schema_version
-        ));
+    validate_extensions("analysis", &file.extensions).map_err(contract_error)?;
+    for diagnostic in &file.diagnostics {
+        validate_extensions("diagnostics[].extensions", &diagnostic.extensions)
+            .map_err(contract_error)?;
     }
     if file.producer.name != "marqdo" {
         return contract(format!(
@@ -1464,13 +1467,15 @@ fn is_sha256_digest(value: &str) -> bool {
             .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
 }
 
-fn contract<T>(message: impl Into<String>) -> Result<T> {
-    Err(
-        Failure::new(codes::UPSTREAM_CONTRACT, message.into()).with_hint(
-            "install and build a Marqdo CLI that emits the current `marqdo.analysis` revision 3 \
-         contract; Prove has no compatibility reader",
-        ),
+fn contract_error(message: impl Into<String>) -> Failure {
+    Failure::new(codes::UPSTREAM_CONTRACT, message.into()).with_hint(
+        "install and build a Marqdo CLI that emits the current versionless `marqdo.analysis` \
+         contract; Prove has no compatibility reader and never falls back",
     )
+}
+
+fn contract<T>(message: impl Into<String>) -> Result<T> {
+    Err(contract_error(message))
 }
 
 // ---------------------------------------------------------------------------
@@ -1485,7 +1490,6 @@ mod tests {
         format!(
             r#"{{
   "schema": "marqdo.analysis",
-  "schema_version": 3,
   "producer": {{"name": "marqdo", "version": "test", "markdown_profile": "marqdo.md.v1"}},
   "project": {{
     "root_id": "root:test@0.1.0",
@@ -1533,9 +1537,28 @@ mod tests {
     }
 
     #[test]
-    fn rejects_wrong_schema_revision() {
-        let json = analysis_json(&simple_module())
-            .replace("\"schema_version\": 3", "\"schema_version\": 2");
+    fn rejects_retired_schema_version_member() {
+        let mut value: serde_json::Value =
+            serde_json::from_str(&analysis_json(&simple_module())).unwrap();
+        value["schema_version"] = serde_json::json!(3);
+        let bytes = serde_json::to_vec(&value).unwrap();
+        let error = parse_and_validate(&bytes, Path::new("/tmp/index.mq.md"), Path::new("/tmp"))
+            .unwrap_err();
+        assert_eq!(error.code, codes::UPSTREAM_CONTRACT);
+        assert!(
+            error.message.contains("schema_version"),
+            "{}",
+            error.message
+        );
+    }
+
+    #[test]
+    fn duplicate_keys_are_rejected_before_deserialization() {
+        let json = analysis_json(&simple_module()).replacen(
+            "\"schema\": \"marqdo.analysis\",",
+            "\"schema\": \"marqdo.analysis\", \"schema\": \"marqdo.analysis\",",
+            1,
+        );
         let error = parse_and_validate(
             json.as_bytes(),
             Path::new("/tmp/index.mq.md"),
@@ -1543,6 +1566,33 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(error.code, codes::UPSTREAM_CONTRACT);
+        assert!(error.message.contains("重复键"), "{}", error.message);
+    }
+
+    #[test]
+    fn extensions_are_bounded_and_unknown_critical_is_rejected() {
+        let dir = std::env::temp_dir().join(format!("marqdo-prove-ext-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let entry = dir.join("index.mq.md");
+        std::fs::write(&entry, "# 标题\n").unwrap();
+        let mut value: serde_json::Value =
+            serde_json::from_str(&analysis_json(&simple_module())).unwrap();
+        value["extensions"] = serde_json::json!({
+            "com.example.metrics": {"critical": false, "data": {"n": 1}}
+        });
+        let bytes = serde_json::to_vec(&value).unwrap();
+        parse_and_validate(&bytes, &entry, &dir)
+            .expect("unknown non-critical extension is optional");
+
+        value["extensions"]["com.example.metrics"]["critical"] = serde_json::json!(true);
+        let bytes = serde_json::to_vec(&value).unwrap();
+        let error = parse_and_validate(&bytes, &entry, &dir).unwrap_err();
+        assert_eq!(error.code, codes::UPSTREAM_CONTRACT);
+        assert!(
+            error.message.contains("com.example.metrics"),
+            "{}",
+            error.message
+        );
     }
 
     #[test]

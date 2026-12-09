@@ -1,5 +1,18 @@
 # Changelog
 
+## 3.1.1-beta.1
+
+### Changed
+
+- 适配 CLI `3.1.1-beta.2` 的无版本公共协议（ADR-0077）：Analysis 只接受
+  `schema: "marqdo.analysis"`，删除 `schema_version`/revision 读取与
+  `MARQDO_API_REVISION` 环境检查。
+- `tool.json` 改为 `requires.protocols`，只声明实际消费的
+  `marqdo.analysis.document_ast` 与 `marqdo.analysis.function_signature`。
+- 新增 Analysis 根与诊断扩展的 wrapper/身份/关键性/重复键/预算校验；旧版本
+  成员与未知关键能力 fail closed。
+- `--build-info` 报告命名能力而不是协议 revision。
+
 ## v0.1.0-beta.1 — beta of the first release (2026-11-26)
 
 First **beta**. The proof pipeline is real and end-to-end on the recorded
