@@ -1,0 +1,17 @@
+{
+  "schema": "marqdo.cli-tool",
+  "name": "marqdo.prove",
+  "version": "3.1.1-beta.1",
+  "command": "prove",
+  "entrypoint": "bin/marqdo-prove",
+  "requires": {
+    "protocols": {
+      "marqdo.analysis": {
+        "features": [
+          "marqdo.analysis.document_ast",
+          "marqdo.analysis.function_signature"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,956 @@
+{
+  "schema": "marqdo.analysis",
+  "schema_version": 3,
+  "producer": {
+    "name": "marqdo",
+    "version": "3.0.0-rc.4",
+    "markdown_profile": "marqdo.md.v1"
+  },
+  "project": {
+    "root_id": "sha256:523cace2b93bc16e3cf77377d074456c27f8f4bee0e5ee5700b50d6d639945e8",
+    "identity_kind": "workspace_snapshot",
+    "entry_module_id": "root:default::inventory.mq.md",
+    "lock_digest": "",
+    "manifest_digest": "",
+    "stdlib": {
+      "version": "0.1.0",
+      "digest": "sha256:5407d3665ba2fe105820d0f1af5efaafa10c277a69eb819c3225719813c8c713",
+      "instance_id": "std:marqdo-stdlib@0.1.0#5407d3665ba2fe105820d0f1af5efaafa10c277a69eb819c3225719813c8c713"
+    },
+    "extensions": []
+  },
+  "modules": [
+    {
+      "id": "root:default::inventory.mq.md",
+      "package_instance_id": "root:default",
+      "relative_path": "inventory.mq.md",
+      "source_digest": "34f0bdc21059a64d081f4db011ee1e259fd7d92686e1928f21374ec05a6bd065",
+      "source": "# @knowledge 库存示例\n\n## @exec 检查库存并累计可用量\n\n只在仓库启用时统计库存；对每个未统计条目进行累计。\n位置从零下标开始，返回最小计量单位的总量。\n\n`params(仓库启用: Bool, 数量列表: List)`\n\n**总量 = 0**\n\n**位置 = 0**\n\n### 逐项汇总\n\n1. `if 仓库启用`：仅在启用状态下统计库存。\n\n   - `while 位置 < 长度(数量列表)`：按位置依次统计，到达列表末尾时终止。\n\n     位置始终指向第一个尚未统计的条目，先读取当前位置再前进，避免漏计首项。\n\n     **总量 = 总量 + 数量列表[位置]**\n\n     **位置 = 位置 + 1**\n\n     `end`\n\n2. `else`：仓库未启用时，总量保持为零。\n\n   不执行任何库存统计。\n\n`end`\n\n### 汇总结果\n\n返回累计总量；本函数不会修改库存来源。\n\n*return 总量*\n",
+      "document": {
+        "children": [
+          {
+            "children": [
+              {
+                "children": [],
+                "kind": "text",
+                "literal": "@knowledge 库存示例",
+                "span": {
+                  "end": 25,
+                  "start": 2
+                }
+              }
+            ],
+            "kind": "heading",
+            "level": 1,
+            "setext": false,
+            "span": {
+              "end": 25,
+              "start": 0
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "kind": "text",
+                "literal": "@exec 检查库存并累计可用量",
+                "span": {
+                  "end": 66,
+                  "start": 30
+                }
+              }
+            ],
+            "kind": "heading",
+            "level": 2,
+            "setext": false,
+            "span": {
+              "end": 66,
+              "start": 27
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "kind": "text",
+                "literal": "只在仓库启用时统计库存；对每个未统计条目进行累计。",
+                "span": {
+                  "end": 143,
+                  "start": 68
+                }
+              },
+              {
+                "children": [],
+                "kind": "soft_break",
+                "span": {
+                  "end": 144,
+                  "start": 143
+                }
+              },
+              {
+                "children": [],
+                "kind": "text",
+                "literal": "位置从零下标开始，返回最小计量单位的总量。",
+                "span": {
+                  "end": 207,
+                  "start": 144
+                }
+              }
+            ],
+            "kind": "paragraph",
+            "span": {
+              "end": 207,
+              "start": 68
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "kind": "code",
+                "literal": "params(仓库启用: Bool, 数量列表: List)",
+                "span": {
+                  "end": 257,
+                  "start": 209
+                },
+                "ticks": 1
+              }
+            ],
+            "kind": "paragraph",
+            "span": {
+              "end": 257,
+              "start": 209
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "kind": "text",
+                    "literal": "总量 = 0",
+                    "span": {
+                      "end": 271,
+                      "start": 261
+                    }
+                  }
+                ],
+                "kind": "strong",
+                "span": {
+                  "end": 273,
+                  "start": 259
+                }
+              }
+            ],
+            "kind": "paragraph",
+            "span": {
+              "end": 273,
+              "start": 259
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "kind": "text",
+                    "literal": "位置 = 0",
+                    "span": {
+                      "end": 287,
+                      "start": 277
+                    }
+                  }
+                ],
+                "kind": "strong",
+                "span": {
+                  "end": 289,
+                  "start": 275
+                }
+              }
+            ],
+            "kind": "paragraph",
+            "span": {
+              "end": 289,
+              "start": 275
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "kind": "text",
+                "literal": "逐项汇总",
+                "span": {
+                  "end": 307,
+                  "start": 295
+                }
+              }
+            ],
+            "kind": "heading",
+            "level": 3,
+            "setext": false,
+            "span": {
+              "end": 307,
+              "start": 291
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [
+                  {
+                    "children": [
+                      {
+                        "children": [],
+                        "kind": "code",
+                        "literal": "if 仓库启用",
+                        "span": {
+                          "end": 329,
+                          "start": 312
+                        },
+                        "ticks": 1
+                      },
+                      {
+                        "children": [],
+                        "kind": "text",
+                        "literal": "：仅在启用状态下统计库存。",
+                        "span": {
+                          "end": 368,
+                          "start": 329
+                        }
+                      }
+                    ],
+                    "kind": "paragraph",
+                    "span": {
+                      "end": 368,
+                      "start": 312
+                    }
+                  },
+                  {
+                    "children": [
+                      {
+                        "children": [
+                          {
+                            "children": [
+                              {
+                                "children": [],
+                                "kind": "code",
+                                "literal": "while 位置 < 长度(数量列表)",
+                                "span": {
+                                  "end": 412,
+                                  "start": 375
+                                },
+                                "ticks": 1
+                              },
+                              {
+                                "children": [],
+                                "kind": "text",
+                                "literal": "：按位置依次统计，到达列表末尾时终止。",
+                                "span": {
+                                  "end": 469,
+                                  "start": 412
+                                }
+                              }
+                            ],
+                            "kind": "paragraph",
+                            "span": {
+                              "end": 469,
+                              "start": 375
+                            }
+                          },
+                          {
+                            "children": [
+                              {
+                                "children": [],
+                                "kind": "text",
+                                "literal": "位置始终指向第一个尚未统计的条目，先读取当前位置再前进，避免漏计首项。",
+                                "span": {
+                                  "end": 581,
+                                  "start": 476
+                                }
+                              }
+                            ],
+                            "kind": "paragraph",
+                            "span": {
+                              "end": 581,
+                              "start": 476
+                            }
+                          },
+                          {
+                            "children": [
+                              {
+                                "children": [
+                                  {
+                                    "children": [],
+                                    "kind": "text",
+                                    "literal": "总量 = 总量 + 数量列表[位置]",
+                                    "span": {
+                                      "end": 628,
+                                      "start": 590
+                                    }
+                                  }
+                                ],
+                                "kind": "strong",
+                                "span": {
+                                  "end": 630,
+                                  "start": 588
+                                }
+                              }
+                            ],
+                            "kind": "paragraph",
+                            "span": {
+                              "end": 630,
+                              "start": 588
+                            }
+                          },
+                          {
+                            "children": [
+                              {
+                                "children": [
+                                  {
+                                    "children": [],
+                                    "kind": "text",
+                                    "literal": "位置 = 位置 + 1",
+                                    "span": {
+                                      "end": 658,
+                                      "start": 639
+                                    }
+                                  }
+                                ],
+                                "kind": "strong",
+                                "span": {
+                                  "end": 660,
+                                  "start": 637
+                                }
+                              }
+                            ],
+                            "kind": "paragraph",
+                            "span": {
+                              "end": 660,
+                              "start": 637
+                            }
+                          },
+                          {
+                            "children": [
+                              {
+                                "children": [],
+                                "kind": "code",
+                                "literal": "end",
+                                "span": {
+                                  "end": 672,
+                                  "start": 667
+                                },
+                                "ticks": 1
+                              }
+                            ],
+                            "kind": "paragraph",
+                            "span": {
+                              "end": 672,
+                              "start": 667
+                            }
+                          }
+                        ],
+                        "kind": "item",
+                        "span": {
+                          "end": 672,
+                          "start": 373
+                        },
+                        "task": null
+                      }
+                    ],
+                    "kind": "list",
+                    "ordered": false,
+                    "span": {
+                      "end": 672,
+                      "start": 373
+                    },
+                    "start": null,
+                    "tight": false
+                  }
+                ],
+                "kind": "item",
+                "span": {
+                  "end": 672,
+                  "start": 309
+                },
+                "task": null
+              },
+              {
+                "children": [
+                  {
+                    "children": [
+                      {
+                        "children": [],
+                        "kind": "code",
+                        "literal": "else",
+                        "span": {
+                          "end": 683,
+                          "start": 677
+                        },
+                        "ticks": 1
+                      },
+                      {
+                        "children": [],
+                        "kind": "text",
+                        "literal": "：仓库未启用时，总量保持为零。",
+                        "span": {
+                          "end": 728,
+                          "start": 683
+                        }
+                      }
+                    ],
+                    "kind": "paragraph",
+                    "span": {
+                      "end": 728,
+                      "start": 677
+                    }
+                  },
+                  {
+                    "children": [
+                      {
+                        "children": [],
+                        "kind": "text",
+                        "literal": "不执行任何库存统计。",
+                        "span": {
+                          "end": 763,
+                          "start": 733
+                        }
+                      }
+                    ],
+                    "kind": "paragraph",
+                    "span": {
+                      "end": 763,
+                      "start": 733
+                    }
+                  }
+                ],
+                "kind": "item",
+                "span": {
+                  "end": 763,
+                  "start": 674
+                },
+                "task": null
+              }
+            ],
+            "kind": "list",
+            "ordered": true,
+            "span": {
+              "end": 763,
+              "start": 309
+            },
+            "start": 1,
+            "tight": false
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "kind": "code",
+                "literal": "end",
+                "span": {
+                  "end": 770,
+                  "start": 765
+                },
+                "ticks": 1
+              }
+            ],
+            "kind": "paragraph",
+            "span": {
+              "end": 770,
+              "start": 765
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "kind": "text",
+                "literal": "汇总结果",
+                "span": {
+                  "end": 788,
+                  "start": 776
+                }
+              }
+            ],
+            "kind": "heading",
+            "level": 3,
+            "setext": false,
+            "span": {
+              "end": 788,
+              "start": 772
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "kind": "text",
+                "literal": "返回累计总量；本函数不会修改库存来源。",
+                "span": {
+                  "end": 847,
+                  "start": 790
+                }
+              }
+            ],
+            "kind": "paragraph",
+            "span": {
+              "end": 847,
+              "start": 790
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "kind": "text",
+                    "literal": "return 总量",
+                    "span": {
+                      "end": 863,
+                      "start": 850
+                    }
+                  }
+                ],
+                "kind": "emph",
+                "span": {
+                  "end": 864,
+                  "start": 849
+                }
+              }
+            ],
+            "kind": "paragraph",
+            "span": {
+              "end": 864,
+              "start": 849
+            }
+          }
+        ],
+        "kind": "document",
+        "span": {
+          "end": 865,
+          "start": 0
+        }
+      },
+      "units": [
+        {
+          "id": "root:default::inventory.mq.md#",
+          "path": [],
+          "parent_id": null,
+          "kind": "root",
+          "name": "",
+          "level": 0,
+          "mode": "knowledge",
+          "mode_origin": "default",
+          "mode_source_unit_id": "root:default::inventory.mq.md#",
+          "heading_span": null,
+          "span": {
+            "start": 0,
+            "end": 865
+          },
+          "function": null
+        },
+        {
+          "id": "root:default::inventory.mq.md#库存示例",
+          "path": [
+            "库存示例"
+          ],
+          "parent_id": "root:default::inventory.mq.md#",
+          "kind": "namespace",
+          "name": "库存示例",
+          "level": 1,
+          "mode": "knowledge",
+          "mode_origin": "explicit",
+          "mode_source_unit_id": "root:default::inventory.mq.md#库存示例",
+          "heading_span": {
+            "start": 0,
+            "end": 25
+          },
+          "span": {
+            "start": 0,
+            "end": 865
+          },
+          "function": null
+        },
+        {
+          "id": "root:default::inventory.mq.md#库存示例/检查库存并累计可用量",
+          "path": [
+            "库存示例",
+            "检查库存并累计可用量"
+          ],
+          "parent_id": "root:default::inventory.mq.md#库存示例",
+          "kind": "function",
+          "name": "检查库存并累计可用量",
+          "level": 2,
+          "mode": "exec",
+          "mode_origin": "explicit",
+          "mode_source_unit_id": "root:default::inventory.mq.md#库存示例/检查库存并累计可用量",
+          "heading_span": {
+            "start": 27,
+            "end": 66
+          },
+          "span": {
+            "start": 27,
+            "end": 865
+          },
+          "function": "root:default::inventory.mq.md::库存示例.检查库存并累计可用量"
+        },
+        {
+          "id": "root:default::inventory.mq.md#库存示例/检查库存并累计可用量/逐项汇总",
+          "path": [
+            "库存示例",
+            "检查库存并累计可用量",
+            "逐项汇总"
+          ],
+          "parent_id": "root:default::inventory.mq.md#库存示例/检查库存并累计可用量",
+          "kind": "section",
+          "name": "逐项汇总",
+          "level": 3,
+          "mode": "exec",
+          "mode_origin": "inherited",
+          "mode_source_unit_id": "root:default::inventory.mq.md#库存示例/检查库存并累计可用量",
+          "heading_span": {
+            "start": 291,
+            "end": 307
+          },
+          "span": {
+            "start": 291,
+            "end": 772
+          },
+          "function": "root:default::inventory.mq.md::库存示例.检查库存并累计可用量"
+        },
+        {
+          "id": "root:default::inventory.mq.md#库存示例/检查库存并累计可用量/汇总结果",
+          "path": [
+            "库存示例",
+            "检查库存并累计可用量",
+            "汇总结果"
+          ],
+          "parent_id": "root:default::inventory.mq.md#库存示例/检查库存并累计可用量",
+          "kind": "section",
+          "name": "汇总结果",
+          "level": 3,
+          "mode": "exec",
+          "mode_origin": "inherited",
+          "mode_source_unit_id": "root:default::inventory.mq.md#库存示例/检查库存并累计可用量",
+          "heading_span": {
+            "start": 772,
+            "end": 788
+          },
+          "span": {
+            "start": 772,
+            "end": 865
+          },
+          "function": "root:default::inventory.mq.md::库存示例.检查库存并累计可用量"
+        }
+      ],
+      "anchors": [
+        {
+          "anchor": "库存示例",
+          "unit_id": "root:default::inventory.mq.md#库存示例"
+        },
+        {
+          "anchor": "检查库存并累计可用量",
+          "unit_id": "root:default::inventory.mq.md#库存示例/检查库存并累计可用量"
+        },
+        {
+          "anchor": "汇总结果",
+          "unit_id": "root:default::inventory.mq.md#库存示例/检查库存并累计可用量/汇总结果"
+        },
+        {
+          "anchor": "逐项汇总",
+          "unit_id": "root:default::inventory.mq.md#库存示例/检查库存并累计可用量/逐项汇总"
+        }
+      ],
+      "functions": [
+        {
+          "id": "root:default::inventory.mq.md::库存示例.检查库存并累计可用量",
+          "unit_id": "root:default::inventory.mq.md#库存示例/检查库存并累计可用量",
+          "local_name": "检查库存并累计可用量",
+          "namespace": "库存示例",
+          "span": {
+            "start": 27,
+            "end": 864
+          },
+          "heading_span": {
+            "start": 27,
+            "end": 66
+          },
+          "signature": {
+            "kind": "explicit",
+            "params": [
+              {
+                "name": "仓库启用",
+                "required": true,
+                "type": "Bool",
+                "default": null,
+                "span": {
+                  "start": 216,
+                  "end": 234
+                }
+              },
+              {
+                "name": "数量列表",
+                "required": true,
+                "type": "List",
+                "default": null,
+                "span": {
+                  "start": 235,
+                  "end": 254
+                }
+              }
+            ]
+          },
+          "effects": [
+            "unknown"
+          ],
+          "body": [
+            {
+              "kind": "assign",
+              "span": {
+                "end": 273,
+                "start": 259
+              },
+              "target": "总量",
+              "value": {
+                "kind": "literal",
+                "span": {
+                  "end": 0,
+                  "start": 0
+                },
+                "type": "int",
+                "value": "0"
+              }
+            },
+            {
+              "kind": "assign",
+              "span": {
+                "end": 289,
+                "start": 275
+              },
+              "target": "位置",
+              "value": {
+                "kind": "literal",
+                "span": {
+                  "end": 0,
+                  "start": 0
+                },
+                "type": "int",
+                "value": "0"
+              }
+            },
+            {
+              "arms": [
+                {
+                  "body": [
+                    {
+                      "body": [
+                        {
+                          "kind": "assign",
+                          "span": {
+                            "end": 630,
+                            "start": 588
+                          },
+                          "target": "总量",
+                          "value": {
+                            "kind": "binary",
+                            "left": {
+                              "kind": "variable",
+                              "name": "总量",
+                              "span": {
+                                "end": 605,
+                                "start": 599
+                              }
+                            },
+                            "op": "add",
+                            "right": {
+                              "base": {
+                                "kind": "variable",
+                                "name": "数量列表",
+                                "span": {
+                                  "end": 620,
+                                  "start": 608
+                                }
+                              },
+                              "index": {
+                                "kind": "variable",
+                                "name": "位置",
+                                "span": {
+                                  "end": 627,
+                                  "start": 621
+                                }
+                              },
+                              "kind": "index",
+                              "span": {
+                                "end": 628,
+                                "start": 608
+                              }
+                            },
+                            "span": {
+                              "end": 628,
+                              "start": 599
+                            }
+                          }
+                        },
+                        {
+                          "kind": "assign",
+                          "span": {
+                            "end": 660,
+                            "start": 637
+                          },
+                          "target": "位置",
+                          "value": {
+                            "kind": "binary",
+                            "left": {
+                              "kind": "variable",
+                              "name": "位置",
+                              "span": {
+                                "end": 654,
+                                "start": 648
+                              }
+                            },
+                            "op": "add",
+                            "right": {
+                              "kind": "literal",
+                              "span": {
+                                "end": 0,
+                                "start": 0
+                              },
+                              "type": "int",
+                              "value": "1"
+                            },
+                            "span": {
+                              "end": 658,
+                              "start": 648
+                            }
+                          }
+                        }
+                      ],
+                      "condition": {
+                        "kind": "binary",
+                        "left": {
+                          "kind": "variable",
+                          "name": "位置",
+                          "span": {
+                            "end": 388,
+                            "start": 382
+                          }
+                        },
+                        "op": "lt",
+                        "right": {
+                          "args": [
+                            {
+                              "name": null,
+                              "span": {
+                                "end": 410,
+                                "start": 398
+                              },
+                              "value": {
+                                "kind": "variable",
+                                "name": "数量列表",
+                                "span": {
+                                  "end": 410,
+                                  "start": 398
+                                }
+                              }
+                            }
+                          ],
+                          "callee": {
+                            "kind": "variable",
+                            "name": "长度",
+                            "span": {
+                              "end": 397,
+                              "start": 391
+                            }
+                          },
+                          "kind": "call",
+                          "span": {
+                            "end": 411,
+                            "start": 391
+                          }
+                        },
+                        "span": {
+                          "end": 411,
+                          "start": 382
+                        }
+                      },
+                      "condition_span": {
+                        "end": 412,
+                        "start": 375
+                      },
+                      "kind": "loop",
+                      "span": {
+                        "end": 412,
+                        "start": 375
+                      }
+                    }
+                  ],
+                  "condition": {
+                    "kind": "variable",
+                    "name": "仓库启用",
+                    "span": {
+                      "end": 328,
+                      "start": 316
+                    }
+                  },
+                  "condition_span": {
+                    "end": 329,
+                    "start": 312
+                  },
+                  "span": {
+                    "end": 329,
+                    "start": 312
+                  }
+                }
+              ],
+              "kind": "branch",
+              "span": {
+                "end": 329,
+                "start": 312
+              }
+            },
+            {
+              "kind": "return",
+              "span": {
+                "end": 864,
+                "start": 849
+              },
+              "value": {
+                "kind": "variable",
+                "name": "总量",
+                "span": {
+                  "end": 863,
+                  "start": 857
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "imports": [],
+      "references": [],
+      "calls": [
+        {
+          "function": "root:default::inventory.mq.md::库存示例.检查库存并累计可用量",
+          "span": {
+            "start": 391,
+            "end": 411
+          },
+          "callee": {
+            "kind": "ident",
+            "name": "长度"
+          },
+          "state": "builtin",
+          "target": "长度",
+          "target_kind": "builtin",
+          "target_owner": null,
+          "reason": null
+        }
+      ],
+      "resources": []
+    }
+  ],
+  "diagnostics": []
+}

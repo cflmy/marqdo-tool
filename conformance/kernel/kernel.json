@@ -1,0 +1,8 @@
+{
+  "provider_id": "mocklang-provider",
+  "languages": ["mocklang"],
+  "wire_version": 1,
+  "entrypoint": "./mocklang",
+  "permissions_requested": [],
+  "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+}

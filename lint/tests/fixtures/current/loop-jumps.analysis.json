@@ -1,0 +1,809 @@
+{
+  "schema": "marqdo.analysis",
+  "producer": {
+    "name": "marqdo",
+    "version": "3.1.1-beta.2",
+    "markdown_profile": "marqdo.md.v1"
+  },
+  "project": {
+    "root_id": "sha256:752dbbeecd08cab15611883971c53d36e4e0ed4346108c86d45a1028e065ee1e",
+    "identity_kind": "workspace_snapshot",
+    "entry_module_id": "root:default::loop-jumps.mq.md",
+    "lock_digest": "",
+    "manifest_digest": "",
+    "stdlib": {
+      "version": "3.1.0-beta.1",
+      "digest": "sha256:4e47b0ff4b1e17d252cc74f20837014298fed4831050d65ca0c69f9cbdac55e9",
+      "instance_id": "std:marqdo-stdlib@3.1.0-beta.1#4e47b0ff4b1e17d252cc74f20837014298fed4831050d65ca0c69f9cbdac55e9"
+    },
+    "extensions": []
+  },
+  "modules": [
+    {
+      "id": "root:default::loop-jumps.mq.md",
+      "package_instance_id": "root:default",
+      "relative_path": "loop-jumps.mq.md",
+      "source_digest": "d80d0b20f64e49679204c4adff7829e14199645e0a4ea14fb72289aa30b4aa4e",
+      "source": "## @exec main\n\n在内外两层循环中分别检查控制跳转。\n\n- `while false`：先判定外层条件。\n\n  1. `if false`：进入首臂时继续外层循环。\n\n     `continue`\n\n  2. `else if true`：进入次臂时停止内层循环。\n\n     - `while true`：内层循环只读取一次。\n\n       `break`\n\n       `end`\n\n  3. `else`：进入末臂时先继续内层循环，再到外层关闭处。\n\n     - `while false`：内层条件成立时才跳转。\n\n       `continue`\n\n       `end`\n\n     `break`\n\n  `end`\n\n  `end`\n\n*return 0*\n\n返回扫描结果。\n",
+      "document": {
+        "children": [
+          {
+            "children": [
+              {
+                "children": [],
+                "kind": "text",
+                "literal": "@exec main",
+                "span": {
+                  "end": 13,
+                  "start": 3
+                }
+              }
+            ],
+            "kind": "heading",
+            "level": 2,
+            "setext": false,
+            "span": {
+              "end": 13,
+              "start": 0
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "kind": "text",
+                "literal": "在内外两层循环中分别检查控制跳转。",
+                "span": {
+                  "end": 66,
+                  "start": 15
+                }
+              }
+            ],
+            "kind": "paragraph",
+            "span": {
+              "end": 66,
+              "start": 15
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [
+                  {
+                    "children": [
+                      {
+                        "children": [],
+                        "kind": "code",
+                        "literal": "while false",
+                        "span": {
+                          "end": 83,
+                          "start": 70
+                        },
+                        "ticks": 1
+                      },
+                      {
+                        "children": [],
+                        "kind": "text",
+                        "literal": "：先判定外层条件。",
+                        "span": {
+                          "end": 110,
+                          "start": 83
+                        }
+                      }
+                    ],
+                    "kind": "paragraph",
+                    "span": {
+                      "end": 110,
+                      "start": 70
+                    }
+                  },
+                  {
+                    "children": [
+                      {
+                        "children": [
+                          {
+                            "children": [
+                              {
+                                "children": [],
+                                "kind": "code",
+                                "literal": "if false",
+                                "span": {
+                                  "end": 127,
+                                  "start": 117
+                                },
+                                "ticks": 1
+                              },
+                              {
+                                "children": [],
+                                "kind": "text",
+                                "literal": "：进入首臂时继续外层循环。",
+                                "span": {
+                                  "end": 166,
+                                  "start": 127
+                                }
+                              }
+                            ],
+                            "kind": "paragraph",
+                            "span": {
+                              "end": 166,
+                              "start": 117
+                            }
+                          },
+                          {
+                            "children": [
+                              {
+                                "children": [],
+                                "kind": "code",
+                                "literal": "continue",
+                                "span": {
+                                  "end": 183,
+                                  "start": 173
+                                },
+                                "ticks": 1
+                              }
+                            ],
+                            "kind": "paragraph",
+                            "span": {
+                              "end": 183,
+                              "start": 173
+                            }
+                          }
+                        ],
+                        "kind": "item",
+                        "span": {
+                          "end": 183,
+                          "start": 114
+                        },
+                        "task": null
+                      },
+                      {
+                        "children": [
+                          {
+                            "children": [
+                              {
+                                "children": [],
+                                "kind": "code",
+                                "literal": "else if true",
+                                "span": {
+                                  "end": 204,
+                                  "start": 190
+                                },
+                                "ticks": 1
+                              },
+                              {
+                                "children": [],
+                                "kind": "text",
+                                "literal": "：进入次臂时停止内层循环。",
+                                "span": {
+                                  "end": 243,
+                                  "start": 204
+                                }
+                              }
+                            ],
+                            "kind": "paragraph",
+                            "span": {
+                              "end": 243,
+                              "start": 190
+                            }
+                          },
+                          {
+                            "children": [
+                              {
+                                "children": [
+                                  {
+                                    "children": [
+                                      {
+                                        "children": [],
+                                        "kind": "code",
+                                        "literal": "while true",
+                                        "span": {
+                                          "end": 264,
+                                          "start": 252
+                                        },
+                                        "ticks": 1
+                                      },
+                                      {
+                                        "children": [],
+                                        "kind": "text",
+                                        "literal": "：内层循环只读取一次。",
+                                        "span": {
+                                          "end": 297,
+                                          "start": 264
+                                        }
+                                      }
+                                    ],
+                                    "kind": "paragraph",
+                                    "span": {
+                                      "end": 297,
+                                      "start": 252
+                                    }
+                                  },
+                                  {
+                                    "children": [
+                                      {
+                                        "children": [],
+                                        "kind": "code",
+                                        "literal": "break",
+                                        "span": {
+                                          "end": 313,
+                                          "start": 306
+                                        },
+                                        "ticks": 1
+                                      }
+                                    ],
+                                    "kind": "paragraph",
+                                    "span": {
+                                      "end": 313,
+                                      "start": 306
+                                    }
+                                  },
+                                  {
+                                    "children": [
+                                      {
+                                        "children": [],
+                                        "kind": "code",
+                                        "literal": "end",
+                                        "span": {
+                                          "end": 327,
+                                          "start": 322
+                                        },
+                                        "ticks": 1
+                                      }
+                                    ],
+                                    "kind": "paragraph",
+                                    "span": {
+                                      "end": 327,
+                                      "start": 322
+                                    }
+                                  }
+                                ],
+                                "kind": "item",
+                                "span": {
+                                  "end": 327,
+                                  "start": 250
+                                },
+                                "task": null
+                              }
+                            ],
+                            "kind": "list",
+                            "ordered": false,
+                            "span": {
+                              "end": 327,
+                              "start": 250
+                            },
+                            "start": null,
+                            "tight": false
+                          }
+                        ],
+                        "kind": "item",
+                        "span": {
+                          "end": 327,
+                          "start": 187
+                        },
+                        "task": null
+                      },
+                      {
+                        "children": [
+                          {
+                            "children": [
+                              {
+                                "children": [],
+                                "kind": "code",
+                                "literal": "else",
+                                "span": {
+                                  "end": 340,
+                                  "start": 334
+                                },
+                                "ticks": 1
+                              },
+                              {
+                                "children": [],
+                                "kind": "text",
+                                "literal": "：进入末臂时先继续内层循环，再到外层关闭处。",
+                                "span": {
+                                  "end": 406,
+                                  "start": 340
+                                }
+                              }
+                            ],
+                            "kind": "paragraph",
+                            "span": {
+                              "end": 406,
+                              "start": 334
+                            }
+                          },
+                          {
+                            "children": [
+                              {
+                                "children": [
+                                  {
+                                    "children": [
+                                      {
+                                        "children": [],
+                                        "kind": "code",
+                                        "literal": "while false",
+                                        "span": {
+                                          "end": 428,
+                                          "start": 415
+                                        },
+                                        "ticks": 1
+                                      },
+                                      {
+                                        "children": [],
+                                        "kind": "text",
+                                        "literal": "：内层条件成立时才跳转。",
+                                        "span": {
+                                          "end": 464,
+                                          "start": 428
+                                        }
+                                      }
+                                    ],
+                                    "kind": "paragraph",
+                                    "span": {
+                                      "end": 464,
+                                      "start": 415
+                                    }
+                                  },
+                                  {
+                                    "children": [
+                                      {
+                                        "children": [],
+                                        "kind": "code",
+                                        "literal": "continue",
+                                        "span": {
+                                          "end": 483,
+                                          "start": 473
+                                        },
+                                        "ticks": 1
+                                      }
+                                    ],
+                                    "kind": "paragraph",
+                                    "span": {
+                                      "end": 483,
+                                      "start": 473
+                                    }
+                                  },
+                                  {
+                                    "children": [
+                                      {
+                                        "children": [],
+                                        "kind": "code",
+                                        "literal": "end",
+                                        "span": {
+                                          "end": 497,
+                                          "start": 492
+                                        },
+                                        "ticks": 1
+                                      }
+                                    ],
+                                    "kind": "paragraph",
+                                    "span": {
+                                      "end": 497,
+                                      "start": 492
+                                    }
+                                  }
+                                ],
+                                "kind": "item",
+                                "span": {
+                                  "end": 497,
+                                  "start": 413
+                                },
+                                "task": null
+                              }
+                            ],
+                            "kind": "list",
+                            "ordered": false,
+                            "span": {
+                              "end": 497,
+                              "start": 413
+                            },
+                            "start": null,
+                            "tight": false
+                          },
+                          {
+                            "children": [
+                              {
+                                "children": [],
+                                "kind": "code",
+                                "literal": "break",
+                                "span": {
+                                  "end": 511,
+                                  "start": 504
+                                },
+                                "ticks": 1
+                              }
+                            ],
+                            "kind": "paragraph",
+                            "span": {
+                              "end": 511,
+                              "start": 504
+                            }
+                          }
+                        ],
+                        "kind": "item",
+                        "span": {
+                          "end": 511,
+                          "start": 331
+                        },
+                        "task": null
+                      }
+                    ],
+                    "kind": "list",
+                    "ordered": true,
+                    "span": {
+                      "end": 511,
+                      "start": 114
+                    },
+                    "start": 1,
+                    "tight": false
+                  },
+                  {
+                    "children": [
+                      {
+                        "children": [],
+                        "kind": "code",
+                        "literal": "end",
+                        "span": {
+                          "end": 520,
+                          "start": 515
+                        },
+                        "ticks": 1
+                      }
+                    ],
+                    "kind": "paragraph",
+                    "span": {
+                      "end": 520,
+                      "start": 515
+                    }
+                  },
+                  {
+                    "children": [
+                      {
+                        "children": [],
+                        "kind": "code",
+                        "literal": "end",
+                        "span": {
+                          "end": 529,
+                          "start": 524
+                        },
+                        "ticks": 1
+                      }
+                    ],
+                    "kind": "paragraph",
+                    "span": {
+                      "end": 529,
+                      "start": 524
+                    }
+                  }
+                ],
+                "kind": "item",
+                "span": {
+                  "end": 529,
+                  "start": 68
+                },
+                "task": null
+              }
+            ],
+            "kind": "list",
+            "ordered": false,
+            "span": {
+              "end": 529,
+              "start": 68
+            },
+            "start": null,
+            "tight": false
+          },
+          {
+            "children": [
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "kind": "text",
+                    "literal": "return 0",
+                    "span": {
+                      "end": 540,
+                      "start": 532
+                    }
+                  }
+                ],
+                "kind": "emph",
+                "span": {
+                  "end": 541,
+                  "start": 531
+                }
+              }
+            ],
+            "kind": "paragraph",
+            "span": {
+              "end": 541,
+              "start": 531
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "kind": "text",
+                "literal": "返回扫描结果。",
+                "span": {
+                  "end": 564,
+                  "start": 543
+                }
+              }
+            ],
+            "kind": "paragraph",
+            "span": {
+              "end": 564,
+              "start": 543
+            }
+          }
+        ],
+        "kind": "document",
+        "span": {
+          "end": 565,
+          "start": 0
+        }
+      },
+      "units": [
+        {
+          "id": "root:default::loop-jumps.mq.md#",
+          "path": [],
+          "parent_id": null,
+          "kind": "root",
+          "name": "",
+          "level": 0,
+          "mode": "knowledge",
+          "mode_origin": "default",
+          "mode_source_unit_id": "root:default::loop-jumps.mq.md#",
+          "heading_span": null,
+          "span": {
+            "start": 0,
+            "end": 565
+          },
+          "function": null
+        },
+        {
+          "id": "root:default::loop-jumps.mq.md#main",
+          "path": [
+            "main"
+          ],
+          "parent_id": "root:default::loop-jumps.mq.md#",
+          "kind": "function",
+          "name": "main",
+          "level": 2,
+          "mode": "exec",
+          "mode_origin": "explicit",
+          "mode_source_unit_id": "root:default::loop-jumps.mq.md#main",
+          "heading_span": {
+            "start": 0,
+            "end": 13
+          },
+          "span": {
+            "start": 0,
+            "end": 565
+          },
+          "function": "root:default::loop-jumps.mq.md::main"
+        }
+      ],
+      "anchors": [
+        {
+          "anchor": "main",
+          "unit_id": "root:default::loop-jumps.mq.md#main"
+        }
+      ],
+      "functions": [
+        {
+          "id": "root:default::loop-jumps.mq.md::main",
+          "unit_id": "root:default::loop-jumps.mq.md#main",
+          "local_name": "main",
+          "namespace": null,
+          "span": {
+            "start": 0,
+            "end": 564
+          },
+          "heading_span": {
+            "start": 0,
+            "end": 13
+          },
+          "signature": {
+            "kind": "inferred",
+            "params": []
+          },
+          "effects": [
+            "unknown"
+          ],
+          "body": [
+            {
+              "body": [
+                {
+                  "arms": [
+                    {
+                      "body": [
+                        {
+                          "kind": "continue",
+                          "span": {
+                            "end": 183,
+                            "start": 173
+                          }
+                        }
+                      ],
+                      "condition": {
+                        "kind": "literal",
+                        "span": {
+                          "end": 0,
+                          "start": 0
+                        },
+                        "type": "bool",
+                        "value": false
+                      },
+                      "condition_span": {
+                        "end": 127,
+                        "start": 117
+                      },
+                      "span": {
+                        "end": 127,
+                        "start": 117
+                      }
+                    },
+                    {
+                      "body": [
+                        {
+                          "body": [
+                            {
+                              "kind": "break",
+                              "span": {
+                                "end": 313,
+                                "start": 306
+                              }
+                            }
+                          ],
+                          "condition": {
+                            "kind": "literal",
+                            "span": {
+                              "end": 0,
+                              "start": 0
+                            },
+                            "type": "bool",
+                            "value": true
+                          },
+                          "condition_span": {
+                            "end": 264,
+                            "start": 252
+                          },
+                          "kind": "loop",
+                          "span": {
+                            "end": 264,
+                            "start": 252
+                          }
+                        }
+                      ],
+                      "condition": {
+                        "kind": "literal",
+                        "span": {
+                          "end": 0,
+                          "start": 0
+                        },
+                        "type": "bool",
+                        "value": true
+                      },
+                      "condition_span": {
+                        "end": 204,
+                        "start": 190
+                      },
+                      "span": {
+                        "end": 204,
+                        "start": 190
+                      }
+                    },
+                    {
+                      "body": [
+                        {
+                          "body": [
+                            {
+                              "kind": "continue",
+                              "span": {
+                                "end": 483,
+                                "start": 473
+                              }
+                            }
+                          ],
+                          "condition": {
+                            "kind": "literal",
+                            "span": {
+                              "end": 0,
+                              "start": 0
+                            },
+                            "type": "bool",
+                            "value": false
+                          },
+                          "condition_span": {
+                            "end": 428,
+                            "start": 415
+                          },
+                          "kind": "loop",
+                          "span": {
+                            "end": 428,
+                            "start": 415
+                          }
+                        },
+                        {
+                          "kind": "break",
+                          "span": {
+                            "end": 511,
+                            "start": 504
+                          }
+                        }
+                      ],
+                      "condition": {
+                        "kind": "literal",
+                        "span": {
+                          "end": 0,
+                          "start": 0
+                        },
+                        "type": "bool",
+                        "value": true
+                      },
+                      "condition_span": {
+                        "end": 340,
+                        "start": 334
+                      },
+                      "span": {
+                        "end": 340,
+                        "start": 334
+                      }
+                    }
+                  ],
+                  "kind": "branch",
+                  "span": {
+                    "end": 127,
+                    "start": 117
+                  }
+                }
+              ],
+              "condition": {
+                "kind": "literal",
+                "span": {
+                  "end": 0,
+                  "start": 0
+                },
+                "type": "bool",
+                "value": false
+              },
+              "condition_span": {
+                "end": 83,
+                "start": 70
+              },
+              "kind": "loop",
+              "span": {
+                "end": 83,
+                "start": 70
+              }
+            },
+            {
+              "kind": "return",
+              "span": {
+                "end": 541,
+                "start": 531
+              },
+              "value": {
+                "kind": "literal",
+                "span": {
+                  "end": 0,
+                  "start": 0
+                },
+                "type": "int",
+                "value": "0"
+              }
+            }
+          ]
+        }
+      ],
+      "imports": [],
+      "references": [],
+      "calls": [],
+      "resources": []
+    }
+  ],
+  "diagnostics": []
+}

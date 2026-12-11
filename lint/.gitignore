@@ -1,0 +1,9 @@
+/target/
+/.cache/
+/dist/
+/bin/
+**/*.analysis.json.tmp
+**/*.ast.json.tmp
+
+__pycache__/
+*.pyc

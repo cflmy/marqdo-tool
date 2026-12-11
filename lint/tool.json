@@ -1,0 +1,18 @@
+{
+  "schema": "marqdo.cli-tool",
+  "name": "cflmy.marqdo-lint",
+  "version": "3.1.1-beta.1",
+  "command": "lint",
+  "entrypoint": "bin/marqdo-lint",
+  "requires": {
+    "protocols": {
+      "marqdo.analysis": {
+        "features": [
+          "marqdo.analysis.call_bindings",
+          "marqdo.analysis.document_ast",
+          "marqdo.analysis.function_signature"
+        ]
+      }
+    }
+  }
+}

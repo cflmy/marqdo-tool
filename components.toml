@@ -1,0 +1,61 @@
+# 本仓只登记直接子组件。Gitlink 是提交身份唯一权威，.gitmodules 是权威远端唯一记录。
+
+[[component]]
+id = "conformance"
+path = "conformance"
+kind = "test"
+state = "active"
+owner = "cflmy"
+scope = "可执行的独立公共协议测试"
+requires = ["cli"]
+checks_with = []
+release = "none"
+entry = "scripts/build_all.sh"
+
+[[component]]
+id = "view"
+path = "view"
+kind = "tool"
+state = "active"
+owner = "cflmy"
+scope = "阅读、运行观察与静态导出"
+requires = ["cli"]
+checks_with = []
+release = "optional"
+entry = "scripts/acceptance.sh"
+
+[[component]]
+id = "knowledge"
+path = "knowledge"
+kind = "tool"
+state = "active"
+owner = "cflmy"
+scope = "静态知识编译与检索"
+requires = ["cli"]
+checks_with = []
+release = "optional"
+entry = "scripts/ci.sh"
+
+[[component]]
+id = "prove"
+path = "prove"
+kind = "tool"
+state = "active"
+owner = "cflmy"
+scope = "证明依赖、证书及 Lean 后端"
+requires = ["cli"]
+checks_with = []
+release = "optional"
+entry = "scripts/package-tool.sh"
+
+[[component]]
+id = "lint"
+path = "lint"
+kind = "tool"
+state = "active"
+owner = "cflmy"
+scope = "静态规则、诊断及显式修复"
+requires = ["cli"]
+checks_with = []
+release = "optional"
+entry = "scripts/package-tool.sh"

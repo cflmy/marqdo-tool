@@ -1,0 +1,169 @@
+{
+  "frozen_core": {
+    "commit": "f7a5a7b0163bf5229ed09adfffd892f9899e6667",
+    "version": "3.0.0-rc.1",
+    "digest": "sha256:bfd50943c81d039013ebabdc2595467991872423a6e02ee4cc741deac2e7eebe"
+  },
+  "lint_bundle": {
+    "version": "0.1.0",
+    "digest": "sha256:c5f5502c0805d36058bd164ad7ed7ae4884bcb19eb2b1755fb11aa48d5c9a423"
+  },
+  "runs": [
+    {
+      "case": "plain-branch",
+      "input": "examples/bad/branches-unlisted.mq.md",
+      "entry_digest": "sha256:27284ee7d800a35074ec4213a2194203bf35b19d1395f8881e418535a9192608",
+      "exit_code": 1,
+      "sources": 1,
+      "analysis_status": [
+        "complete"
+      ],
+      "rule_ids": [
+        "MQD-BRANCH-002",
+        "MQD-DOC-003",
+        "MQD-DOC-004"
+      ],
+      "core_codes": []
+    },
+    {
+      "case": "wrapped-branch",
+      "input": "examples/bad/branch-single-item.mq.md",
+      "entry_digest": "sha256:db86228a987c15eeadef1543c9780c717593aafce0ff0db9892524bd2eb5ef67",
+      "exit_code": 1,
+      "sources": 1,
+      "analysis_status": [
+        "complete"
+      ],
+      "rule_ids": [
+        "MQD-BRANCH-001",
+        "MQD-DOC-003",
+        "MQD-DOC-004"
+      ],
+      "core_codes": []
+    },
+    {
+      "case": "ordered-branch",
+      "input": "examples/good/branches.mq.md",
+      "entry_digest": "sha256:1845278991e623c28d282d2c7716734302e37c2973f06cb4ae2204d17daf3223",
+      "exit_code": 0,
+      "sources": 1,
+      "analysis_status": [
+        "complete"
+      ],
+      "rule_ids": [
+        "MQD-DOC-004"
+      ],
+      "core_codes": []
+    },
+    {
+      "case": "nested-inventory",
+      "input": "examples/nested/inventory.mq.md",
+      "entry_digest": "sha256:34f0bdc21059a64d081f4db011ee1e259fd7d92686e1928f21374ec05a6bd065",
+      "exit_code": 0,
+      "sources": 1,
+      "analysis_status": [
+        "complete"
+      ],
+      "rule_ids": [],
+      "core_codes": []
+    },
+    {
+      "case": "knowledge",
+      "input": "examples/knowledge/discount.mq.md",
+      "entry_digest": "sha256:cee709ead9c43f249cf57881536a59d186e4a2b96c8cdce8f3c97a8108ee061b",
+      "exit_code": 0,
+      "sources": 1,
+      "analysis_status": [
+        "complete"
+      ],
+      "rule_ids": [],
+      "core_codes": []
+    },
+    {
+      "case": "multi-module",
+      "input": "tests/fixtures/multi/index.mq.md",
+      "entry_digest": "sha256:9cf8fc06f3d701588c0718f8c31c2f8a7dc5fd7c3890ca6add86706a7c3f1088",
+      "exit_code": 1,
+      "sources": 2,
+      "analysis_status": [
+        "complete"
+      ],
+      "rule_ids": [
+        "MQD-DOC-002",
+        "MQD-DOC-003",
+        "MQD-PROSE-002"
+      ],
+      "core_codes": []
+    },
+    {
+      "case": "core-math",
+      "input": "examples/math-library/index.mq.md",
+      "entry_digest": "sha256:e442a1a09acee0ab8ffd893eb0a179ea730985488649e18f033f7ba27c3a1ed4",
+      "exit_code": 1,
+      "sources": 1,
+      "analysis_status": [
+        "complete"
+      ],
+      "rule_ids": [
+        "MQD-DOC-002",
+        "MQD-DOC-003",
+        "MQD-DOC-004",
+        "MQD-LOOP-001",
+        "MQD-PROSE-001",
+        "MQD-STYLE-001"
+      ],
+      "core_codes": []
+    },
+    {
+      "case": "core-provider",
+      "input": "examples/provider-demo/demo.mq.md",
+      "entry_digest": "sha256:34494c0592c4c52e43cf28c40dcb1b6faa668bf93594d95fe148ddd9a85ed643",
+      "exit_code": 1,
+      "sources": 1,
+      "analysis_status": [
+        "complete"
+      ],
+      "rule_ids": [
+        "MQD-BRANCH-002",
+        "MQD-DOC-002",
+        "MQD-DOC-003",
+        "MQD-DOC-004",
+        "MQD-LOOP-003",
+        "MQD-PROSE-002",
+        "MQD-STYLE-001"
+      ],
+      "core_codes": []
+    },
+    {
+      "case": "qdagent",
+      "input": "index.mq.md",
+      "entry_digest": "sha256:37c0f75301785c4b5d41a398992d28c14b75077eb5917fc0f5b9c1b5882c00a7",
+      "exit_code": 2,
+      "sources": 1,
+      "analysis_status": [
+        "analysis_incomplete"
+      ],
+      "rule_ids": [],
+      "core_codes": [
+        "ext.import_namespace_conflict",
+        "module.unresolved"
+      ],
+      "commit": "39f9ec38e9afddc2fa259c85613e86be6177fc30"
+    },
+    {
+      "case": "qdqc",
+      "input": "index.mq.md",
+      "entry_digest": "sha256:8479a18ab0546ff20865da0fbeedf9b7a77cd883e15fb2cafa1742fb3a83c73c",
+      "exit_code": 2,
+      "sources": 1,
+      "analysis_status": [
+        "analysis_incomplete"
+      ],
+      "rule_ids": [],
+      "core_codes": [
+        "frontmatter.invalid"
+      ],
+      "commit": "30f4c4f51ed3fc7b15bdc706e9e4b57e4af1eeb3"
+    }
+  ]
+}

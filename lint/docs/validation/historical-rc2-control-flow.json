@@ -1,0 +1,132 @@
+{
+  "lint_binary_sha256": "92ca782924c777c291a191c46c9f3a8129084b98b826c0d885a474dd0b180a87",
+  "tool_analysis_compatibility": [
+    2,
+    3
+  ],
+  "cores": {
+    "3.0.0-rc.1": {
+      "source_commit": "f7a5a7b0163bf5229ed09adfffd892f9899e6667",
+      "archive_sha256": "9f49036ada141871492ef721f08569c74fd2854b5e5d1bfc065ba4d812dcabc7",
+      "binary_sha256": "2fc5f74d8dd64a4a1b4617e630cb2af9fae5ba0ab769467c32ecb5a988894b6d",
+      "negotiated_analysis": 2,
+      "tests_passed": 64,
+      "binary_sha256_before": "2fc5f74d8dd64a4a1b4617e630cb2af9fae5ba0ab769467c32ecb5a988894b6d",
+      "tool": {
+        "install_exit": 0,
+        "remove_exit": 0,
+        "dispatch_after_remove_exit": 2,
+        "static_child_commands": [
+          "--version",
+          "check FILE --json --emit PATH",
+          "inspect FILE --ast --json"
+        ],
+        "cases": {
+          "legacy-branches": {
+            "input_sha256": "dcc2c9869c5f2a53cff5a2c479e67143b9b0617ffe0b605bf920a7322d85aa3f",
+            "analysis_major": 2,
+            "analysis_status": "complete",
+            "exit": 0,
+            "format": "json"
+          },
+          "style-warning": {
+            "input_sha256": "db86228a987c15eeadef1543c9780c717593aafce0ff0db9892524bd2eb5ef67",
+            "analysis_major": 2,
+            "analysis_status": "complete",
+            "exit": 1,
+            "format": "human",
+            "diagnostic": "MQD-BRANCH-001"
+          },
+          "incomplete": {
+            "input_sha256": "eca6e049188fdd5dbc9519cb99f70bcd03fda66e1394b57c931f8e3029f18bc7",
+            "analysis_major": null,
+            "analysis_status": "analysis_incomplete",
+            "exit": 2,
+            "format": "json",
+            "diagnostic": "sem.unclosed_control"
+          }
+        }
+      },
+      "binary_sha256_after": "2fc5f74d8dd64a4a1b4617e630cb2af9fae5ba0ab769467c32ecb5a988894b6d"
+    },
+    "3.0.0-rc.2": {
+      "source_commit": "9149ee40a48fcda692c5c112f66c465487d13dfb",
+      "archive_sha256": "e32e6426caf023fc813ebdbf5a171ec164ee2ffb843ae5594b8e7b9780f496ea",
+      "binary_sha256": "5caa90b8f6a282aef5bb301443ede6cd3bdcf5f64c88969e6d71cb324b03dc5b",
+      "negotiated_analysis": 3,
+      "tests_passed": 64,
+      "binary_sha256_before": "5caa90b8f6a282aef5bb301443ede6cd3bdcf5f64c88969e6d71cb324b03dc5b",
+      "tool": {
+        "install_exit": 0,
+        "remove_exit": 0,
+        "dispatch_after_remove_exit": 2,
+        "static_child_commands": [
+          "--version",
+          "check FILE --json --emit PATH",
+          "inspect FILE --ast --json"
+        ],
+        "cases": {
+          "legacy-branches": {
+            "input_sha256": "dcc2c9869c5f2a53cff5a2c479e67143b9b0617ffe0b605bf920a7322d85aa3f",
+            "analysis_major": 2,
+            "analysis_status": "complete",
+            "exit": 0,
+            "format": "json"
+          },
+          "style-warning": {
+            "input_sha256": "db86228a987c15eeadef1543c9780c717593aafce0ff0db9892524bd2eb5ef67",
+            "analysis_major": 2,
+            "analysis_status": "complete",
+            "exit": 1,
+            "format": "human",
+            "diagnostic": "MQD-BRANCH-001"
+          },
+          "incomplete": {
+            "input_sha256": "eca6e049188fdd5dbc9519cb99f70bcd03fda66e1394b57c931f8e3029f18bc7",
+            "analysis_major": null,
+            "analysis_status": "analysis_incomplete",
+            "exit": 2,
+            "format": "json",
+            "diagnostic": "sem.unclosed_control"
+          },
+          "release-hello": {
+            "input_sha256": "b5e715f5e11f3cc15fab550e93fb957b52a5fada382afbe89142ac543f896164",
+            "analysis_major": 2,
+            "analysis_status": "complete",
+            "exit": 0,
+            "format": "json"
+          },
+          "multi-arm": {
+            "input_sha256": "92485c1da250e6658de4908bf4b49156b2094188d0aa02cb133c8388a116f3e0",
+            "analysis_major": 2,
+            "analysis_status": "complete",
+            "exit": 0,
+            "format": "json"
+          },
+          "loop-jumps": {
+            "input_sha256": "d80d0b20f64e49679204c4adff7829e14199645e0a4ea14fb72289aa30b4aa4e",
+            "analysis_major": 3,
+            "analysis_status": "complete",
+            "exit": 0,
+            "format": "json"
+          },
+          "release-control-flow": {
+            "input_sha256": "f9cf24e290551a20e8eb817170e3871c11cbb70a3d7ab6dfdc7205b4eadfcb31",
+            "analysis_major": 3,
+            "analysis_status": "complete",
+            "exit": 0,
+            "format": "json"
+          },
+          "author-example": {
+            "input_sha256": "3f91893c57ce366443ac9f5a8372e12cc2bc85f5297f632c033b76138d433f86",
+            "analysis_major": 3,
+            "analysis_status": "complete",
+            "exit": 0,
+            "format": "json"
+          }
+        }
+      },
+      "binary_sha256_after": "5caa90b8f6a282aef5bb301443ede6cd3bdcf5f64c88969e6d71cb324b03dc5b"
+    }
+  }
+}

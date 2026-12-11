@@ -1,0 +1,17 @@
+{
+  "schema": "marqdo.cli-tool",
+  "name": "marqdo-knowledge",
+  "version": "3.1.1-beta.3",
+  "command": "knowledge",
+  "entrypoint": "bin/marqdo-knowledge",
+  "requires": {
+    "protocols": {
+      "marqdo.analysis": {
+        "features": [
+          "marqdo.analysis.document_ast",
+          "marqdo.analysis.function_signature"
+        ]
+      }
+    }
+  }
+}

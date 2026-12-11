@@ -1,0 +1,49 @@
+[package]
+name = "marqdo-view"
+version = "3.1.1-beta.1"
+edition = "2021"
+rust-version = "1.89"
+license = "MIT OR Apache-2.0"
+description = "Marqdo View: read .mq.md documents as documents, with optional verified Analysis v3 and Observation v1"
+repository = "https://github.com/cflmy/marqdo-view"
+readme = "README.md"
+keywords = ["marqdo", "markdown", "reader", "executable-document"]
+categories = ["command-line-utilities", "documentation"]
+
+[[bin]]
+name = "marqdo-view"
+path = "src/main.rs"
+
+[[test]]
+name = "contract"
+path = "tests/contract/main.rs"
+
+[[test]]
+name = "security"
+path = "tests/security/main.rs"
+
+[[test]]
+name = "integration"
+path = "tests/integration/main.rs"
+
+[dependencies]
+base64 = "0.22"
+image = { version = "=0.25.8", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
+pulldown-latex = "=0.8.0"
+roxmltree = "0.21"
+clap = { version = "4.5", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+comrak = { version = "=1.0.0", default-features = false }
+semver = "1"
+tiny_http = "0.12"
+zip = { version = "=4.6.1", default-features = false }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

@@ -1,0 +1,72 @@
+{
+  "schema": "marqdo.lint.acceptance",
+  "schema_version": 1,
+  "lint_commit": "fe18df6c4bffeec9b0daef84952f3518bffdab63",
+  "lint_version": "0.2.0",
+  "lint_binary_sha256": "sha256:ca48bc8db841833918f73c7ce5725ee1220e4c02bfb9f75fafe9920f17b94344",
+  "tool_bundle_digest": "sha256:e68f22425c697948db95fad2053280e03a59be4d95568a5955254cca710f6edc",
+  "cli_source_sha": "452e9a32bd9e40dba427d4180691c58bab74449e",
+  "cli_archive_sha256": "sha256:9c3f166b5e5b8840d39d10019074e4e1c42432fc23e26c69670e64fdcf4e15d8",
+  "cli_binary_sha256": "sha256:a7306962689c635445a59043971ea2eb09298e01feeee81f0ba07b1f3e10306e",
+  "cli_binary_sha256_before": "sha256:a7306962689c635445a59043971ea2eb09298e01feeee81f0ba07b1f3e10306e",
+  "cli_binary_sha256_after": "sha256:a7306962689c635445a59043971ea2eb09298e01feeee81f0ba07b1f3e10306e",
+  "analysis_schema_sha256": "sha256:03929300cec53bb29309a933f74c1aa807943bfd7dbecc80cf4f7f54d037eb30",
+  "platform": "linux-x86_64-glibc2.39",
+  "generated_utc": "2026-11-25T13:18:45Z",
+  "gates": {
+    "G01": {
+      "state": "PASS",
+      "command": "scripts/check-no-legacy.sh",
+      "exit_code": 0
+    },
+    "G02": {
+      "state": "PASS",
+      "command": "cargo fmt --check; cargo clippy -D warnings; cargo test --locked",
+      "exit_code": 0
+    },
+    "G03": {
+      "state": "PASS",
+      "command": "scripts/package-tool.sh + tool install/list/dispatch/remove",
+      "exit_code": 0
+    },
+    "G04": {
+      "state": "PASS",
+      "command": "lint positive rules and safe fix",
+      "exit_code": 0
+    },
+    "G05": {
+      "state": "PASS",
+      "command": "lint JSON report vs schemas/marqdo-lint-v1.schema.json",
+      "exit_code": 0
+    },
+    "G06": {
+      "state": "PASS",
+      "command": "negative protocol/artifact/tool cases fail closed",
+      "exit_code": 0
+    },
+    "G07": {
+      "state": "PASS",
+      "command": "single-core rc.4 evidence manifest",
+      "exit_code": 0
+    },
+    "G08": {
+      "state": "PASS",
+      "command": "docs facts are rc.4-only",
+      "exit_code": 0
+    },
+    "G09": {
+      "state": "PASS",
+      "command": "Woodpecker CI covers G01-G07",
+      "exit_code": 0
+    },
+    "G10": {
+      "state": "UNVERIFIED",
+      "command": "independent qdagent/qdqc trial",
+      "exit_code": null
+    }
+  },
+  "unverified": [
+    "G10 independent application trial: qdagent/qdqc pinned commits are not available in this workspace; result is analysis_incomplete semantics only, no false-positive rate claim."
+  ],
+  "tests_passed": 60
+}

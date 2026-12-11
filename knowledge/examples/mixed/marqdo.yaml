@@ -1,0 +1,5 @@
+project:
+  name: mixed-example
+  version: 0.1.0
+  marqdo: ">=3.1.1-beta.2,<4.0.0"
+dependencies: {}

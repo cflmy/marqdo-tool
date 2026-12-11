@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>Marqdo Lint Review Fixture</title>
+<body>
+<h1>@knowledge 库存示例</h1>
+<h2>@exec 检查库存并累计可用量</h2>
+<p>只在仓库启用时统计库存；对每个未统计条目进行累计。
+位置从零下标开始，返回最小计量单位的总量。</p>
+<p><code>params(仓库启用: Bool, 数量列表: List)</code></p>
+<p><strong>总量 = 0</strong></p>
+<p><strong>位置 = 0</strong></p>
+<h3>逐项汇总</h3>
+<ol>
+<li>
+<p><code>if 仓库启用</code>：仅在启用状态下统计库存。</p>
+<ul>
+<li>
+<p><code>while 位置 &lt; 长度(数量列表)</code>：按位置依次统计，到达列表末尾时终止。</p>
+<p>位置始终指向第一个尚未统计的条目，先读取当前位置再前进，避免漏计首项。</p>
+<p><strong>总量 = 总量 + 数量列表[位置]</strong></p>
+<p><strong>位置 = 位置 + 1</strong></p>
+<p><code>end</code></p>
+</li>
+</ul>
+</li>
+<li>
+<p><code>else</code>：仓库未启用时，总量保持为零。</p>
+<p>不执行任何库存统计。</p>
+</li>
+</ol>
+<p><code>end</code></p>
+<h3>汇总结果</h3>
+<p>返回累计总量；本函数不会修改库存来源。</p>
+<p><em>return 总量</em></p>
+</body>
+</html>

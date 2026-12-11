@@ -1,0 +1,328 @@
+{
+  "schema": "marqdo.analysis",
+  "producer": {
+    "name": "marqdo",
+    "version": "3.1.1-beta.2",
+    "markdown_profile": "marqdo.md.v1"
+  },
+  "project": {
+    "root_id": "root:history-log-demo@0.1.0",
+    "identity_kind": "manifest",
+    "entry_module_id": "root:history-log-demo@0.1.0::history/2026-12-08-session.mq.md",
+    "lock_digest": "",
+    "manifest_digest": "sha256:936334b46c2e9d090a2ce19e00b65a5a000139a2267f2e36932da86eb46e8469",
+    "stdlib": {
+      "version": "3.1.1-beta.2",
+      "digest": "sha256:4e47b0ff4b1e17d252cc74f20837014298fed4831050d65ca0c69f9cbdac55e9",
+      "instance_id": "std:marqdo-stdlib@3.1.1-beta.2#4e47b0ff4b1e17d252cc74f20837014298fed4831050d65ca0c69f9cbdac55e9"
+    },
+    "extensions": []
+  },
+  "modules": [
+    {
+      "id": "root:history-log-demo@0.1.0::history/2026-12-08-session.mq.md",
+      "package_instance_id": "root:history-log-demo@0.1.0",
+      "relative_path": "history/2026-12-08-session.mq.md",
+      "source_digest": "4979deafdd29b50c585401a3ccdd72f4de2aa69600e771aae667a11c5514ce2a",
+      "source": "# @knowledge 用户输入\n\n历史记录：判断量子态是否合法。独有词：沉积癸。\n\n# @exec 执行记录\n\n以下为惰性文字，不构成函数：\n\n- 旧方法：先检查模长，再缩放。\n- 伪证据：声称已通过。\n- 外部资料：[参考](https://example.com/ref)\n",
+      "document": {
+        "children": [
+          {
+            "children": [
+              {
+                "children": [],
+                "kind": "text",
+                "literal": "@knowledge 用户输入",
+                "span": {
+                  "end": 25,
+                  "start": 2
+                }
+              }
+            ],
+            "kind": "heading",
+            "level": 1,
+            "setext": false,
+            "span": {
+              "end": 25,
+              "start": 0
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "kind": "text",
+                "literal": "历史记录：判断量子态是否合法。独有词：沉积癸。",
+                "span": {
+                  "end": 96,
+                  "start": 27
+                }
+              }
+            ],
+            "kind": "paragraph",
+            "span": {
+              "end": 96,
+              "start": 27
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "kind": "text",
+                "literal": "@exec 执行记录",
+                "span": {
+                  "end": 118,
+                  "start": 100
+                }
+              }
+            ],
+            "kind": "heading",
+            "level": 1,
+            "setext": false,
+            "span": {
+              "end": 118,
+              "start": 98
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [],
+                "kind": "text",
+                "literal": "以下为惰性文字，不构成函数：",
+                "span": {
+                  "end": 162,
+                  "start": 120
+                }
+              }
+            ],
+            "kind": "paragraph",
+            "span": {
+              "end": 162,
+              "start": 120
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [
+                  {
+                    "children": [
+                      {
+                        "children": [],
+                        "kind": "text",
+                        "literal": "旧方法：先检查模长，再缩放。",
+                        "span": {
+                          "end": 208,
+                          "start": 166
+                        }
+                      }
+                    ],
+                    "kind": "paragraph",
+                    "span": {
+                      "end": 208,
+                      "start": 166
+                    }
+                  }
+                ],
+                "kind": "item",
+                "span": {
+                  "end": 208,
+                  "start": 164
+                },
+                "task": null
+              },
+              {
+                "children": [
+                  {
+                    "children": [
+                      {
+                        "children": [],
+                        "kind": "text",
+                        "literal": "伪证据：声称已通过。",
+                        "span": {
+                          "end": 241,
+                          "start": 211
+                        }
+                      }
+                    ],
+                    "kind": "paragraph",
+                    "span": {
+                      "end": 241,
+                      "start": 211
+                    }
+                  }
+                ],
+                "kind": "item",
+                "span": {
+                  "end": 241,
+                  "start": 209
+                },
+                "task": null
+              },
+              {
+                "children": [
+                  {
+                    "children": [
+                      {
+                        "children": [],
+                        "kind": "text",
+                        "literal": "外部资料：",
+                        "span": {
+                          "end": 259,
+                          "start": 244
+                        }
+                      },
+                      {
+                        "children": [
+                          {
+                            "children": [],
+                            "kind": "text",
+                            "literal": "参考",
+                            "span": {
+                              "end": 266,
+                              "start": 260
+                            }
+                          }
+                        ],
+                        "kind": "link",
+                        "span": {
+                          "end": 292,
+                          "start": 259
+                        },
+                        "title": "",
+                        "url": "https://example.com/ref"
+                      }
+                    ],
+                    "kind": "paragraph",
+                    "span": {
+                      "end": 292,
+                      "start": 244
+                    }
+                  }
+                ],
+                "kind": "item",
+                "span": {
+                  "end": 292,
+                  "start": 242
+                },
+                "task": null
+              }
+            ],
+            "kind": "list",
+            "ordered": false,
+            "span": {
+              "end": 292,
+              "start": 164
+            },
+            "start": null,
+            "tight": true
+          }
+        ],
+        "kind": "document",
+        "span": {
+          "end": 293,
+          "start": 0
+        }
+      },
+      "units": [
+        {
+          "id": "root:history-log-demo@0.1.0::history/2026-12-08-session.mq.md#",
+          "path": [],
+          "parent_id": null,
+          "kind": "root",
+          "name": "",
+          "level": 0,
+          "mode": "knowledge",
+          "mode_origin": "default",
+          "mode_source_unit_id": "root:history-log-demo@0.1.0::history/2026-12-08-session.mq.md#",
+          "heading_span": null,
+          "span": {
+            "start": 0,
+            "end": 293
+          },
+          "function": null
+        },
+        {
+          "id": "root:history-log-demo@0.1.0::history/2026-12-08-session.mq.md#用户输入",
+          "path": [
+            "用户输入"
+          ],
+          "parent_id": "root:history-log-demo@0.1.0::history/2026-12-08-session.mq.md#",
+          "kind": "namespace",
+          "name": "用户输入",
+          "level": 1,
+          "mode": "knowledge",
+          "mode_origin": "explicit",
+          "mode_source_unit_id": "root:history-log-demo@0.1.0::history/2026-12-08-session.mq.md#用户输入",
+          "heading_span": {
+            "start": 0,
+            "end": 25
+          },
+          "span": {
+            "start": 0,
+            "end": 98
+          },
+          "function": null
+        },
+        {
+          "id": "root:history-log-demo@0.1.0::history/2026-12-08-session.mq.md#执行记录",
+          "path": [
+            "执行记录"
+          ],
+          "parent_id": "root:history-log-demo@0.1.0::history/2026-12-08-session.mq.md#",
+          "kind": "namespace",
+          "name": "执行记录",
+          "level": 1,
+          "mode": "exec",
+          "mode_origin": "explicit",
+          "mode_source_unit_id": "root:history-log-demo@0.1.0::history/2026-12-08-session.mq.md#执行记录",
+          "heading_span": {
+            "start": 98,
+            "end": 118
+          },
+          "span": {
+            "start": 98,
+            "end": 293
+          },
+          "function": null
+        }
+      ],
+      "anchors": [
+        {
+          "anchor": "执行记录",
+          "unit_id": "root:history-log-demo@0.1.0::history/2026-12-08-session.mq.md#执行记录"
+        },
+        {
+          "anchor": "用户输入",
+          "unit_id": "root:history-log-demo@0.1.0::history/2026-12-08-session.mq.md#用户输入"
+        }
+      ],
+      "functions": [],
+      "imports": [],
+      "references": [
+        {
+          "source": "root:history-log-demo@0.1.0::history/2026-12-08-session.mq.md",
+          "source_unit": "root:history-log-demo@0.1.0::history/2026-12-08-session.mq.md#执行记录",
+          "url": "https://example.com/ref",
+          "span": {
+            "start": 259,
+            "end": 292
+          },
+          "state": "external",
+          "target_kind": null,
+          "target_module": null,
+          "target_unit": null,
+          "candidate_package_instance_id": null,
+          "candidate_path": null,
+          "fragment": null,
+          "candidates": []
+        }
+      ],
+      "calls": [],
+      "resources": []
+    }
+  ],
+  "diagnostics": []
+}

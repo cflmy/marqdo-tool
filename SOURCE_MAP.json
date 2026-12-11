@@ -1,0 +1,86 @@
+{
+  "components": [
+    {
+      "id": "conformance",
+      "path": "conformance",
+      "projected_tree_digest": "sha256:8340bf0a5a25904cc288245f14362045118559659c9581d849d07b2c0ae9da5f",
+      "repository": "marqdo-tool-conformance",
+      "source_sha": "73598bb62a7d49593b4a0bc8fb37a41ad27ba467",
+      "source_tree_digest": "sha256:032572e9b183999e12a88ceb61af622259cc2052b45e556b9abc00f1bdab743a",
+      "transform_digest": "sha256:358773e9034432ede197ad19b129b50376414bee7607413b9347a7d52cea5d1d"
+    },
+    {
+      "id": "view",
+      "path": "view",
+      "projected_tree_digest": "sha256:5cbc9f4fb5407847345b1866afedc291044840a39ce6ee157ef61351db4fd81e",
+      "repository": "marqdo-tool-view",
+      "source_sha": "d5bbdf33afdedb670958efb56e514f8b4a0b2118",
+      "source_tree_digest": "sha256:f364931254fe309692c8ac27187d33da90d57a99621abe7d2a269e934a7f698d",
+      "transform_digest": "sha256:d45c7f85d53ceea045373a79c359f992cefab905dba852ad0c1e1b6c9f73af7d"
+    },
+    {
+      "id": "knowledge",
+      "path": "knowledge",
+      "projected_tree_digest": "sha256:1dfd781e93758bbd3238f6d41e2d3caeedc6507f716d4a99abe84b2fce9054b6",
+      "repository": "marqdo-tool-knowledge",
+      "source_sha": "3220de75d9fafe0079e4adc2b26c8b8143cebc06",
+      "source_tree_digest": "sha256:60dce2bd415023c870462b804254763ad6e108a860c3168de9c6a215333dff93",
+      "transform_digest": "sha256:e553f51b1fe6b91e954ff77752df0e0455239e01f32e40322ef3e23d668fa0b5"
+    },
+    {
+      "id": "prove",
+      "path": "prove",
+      "projected_tree_digest": "sha256:b77913ad04ec8bb3df3f38c5414e0d5f78f3d20b5ee7c83be50c169d5678273e",
+      "repository": "marqdo-tool-prove",
+      "source_sha": "63a4df932503b5a15e39c2842a4fc41bedce11fc",
+      "source_tree_digest": "sha256:273c048389035758e504545e2641f874889aa0c4063e6a675a9779dcc6f7bda5",
+      "transform_digest": "sha256:4de30ccbf1eabe196eb12f4e19c83c0824a2c8fc3e7ffbd7ce33740c5f770926"
+    },
+    {
+      "id": "lint",
+      "path": "lint",
+      "projected_tree_digest": "sha256:59bb327524a0ef162ee50709763fc70bdd55c4e71536c0861db85d7eb73335c1",
+      "repository": "marqdo-tool-lint",
+      "source_sha": "d1c2c8c5f51c57162d60e4324f4a4c58080847cc",
+      "source_tree_digest": "sha256:5671d4ab761b9436304d23b2212892fea576c1169e2e1a6eec4d1dae5269fef6",
+      "transform_digest": "sha256:5aa811d5470b4ba8d7213040ef4b885ecb4d171066a37963e6d2a4a6a3a61f75"
+    }
+  ],
+  "generated": [
+    {
+      "kind": "public-domain-checker",
+      "path": "scripts/check-domain.py"
+    },
+    {
+      "kind": "governed-workflow",
+      "path": ".github/workflows/ci.yml"
+    },
+    {
+      "kind": "governed-workflow",
+      "path": ".github/workflows/release.yml"
+    }
+  ],
+  "projected_tree_digest": "sha256:f3fe14e88c22972f2c7e2f8cbae93d6e1611859f7a6f1442bd014fcf41fefb6d",
+  "projection_policy_digest": "sha256:ecc8cb290ba975e07a5864f341dafdc6a352f6bf2e120a63b6e1d2c1b16360ca",
+  "public_repository": "marqdo-tool",
+  "schema": "marqdo.public-source-map",
+  "schema_version": 1,
+  "source": {
+    "domain_sha": "703d244002851e6623faa02d4cbcf8b6a3751bec",
+    "root_sha": "689d92694c06a60ac900fe048011cf65744577ee"
+  },
+  "transforms": [
+    {
+      "path": "AGENTS.md",
+      "projected_digest": "sha256:6d588511fa69146563663a7e335f0acc08a2a159623d0774b77899b56512aefa",
+      "replacements": 1,
+      "source_digest": "sha256:632ed51fd76cb1997f5be097c36b25f612e21aee81e7044207b43a8e9cf4640a"
+    },
+    {
+      "path": "README.md",
+      "projected_digest": "sha256:3c8d1f43ea5c67c67e27c8565bd086ff1a00f17f3ca286c88c784e6855ae8d4e",
+      "replacements": 2,
+      "source_digest": "sha256:93b19f4ae967e1f02fa3af6ef0593fd43cb7c6a4510e040a8cc8cd0ae741d426"
+    }
+  ]
+}
