@@ -206,6 +206,17 @@ impl DiagnosticSet {
         self.items.iter().any(Diagnostic::is_error)
     }
 
+    /// Promote every diagnostic with `code` to error severity. `check` uses
+    /// this for definite broken references so severity, the error count and
+    /// `success` describe the same failure.
+    pub fn promote_to_error(&mut self, code: &str) {
+        for diagnostic in &mut self.items {
+            if diagnostic.code == code {
+                diagnostic.severity = Severity::Error;
+            }
+        }
+    }
+
     pub fn error_count(&self) -> usize {
         self.items.iter().filter(|d| d.is_error()).count()
     }

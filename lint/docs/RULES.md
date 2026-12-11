@@ -39,5 +39,5 @@
 者判断。副作用识别只使用公开 Analysis 中已绑定的资源、外部执行、标准库
 I/O、插件调用和索引写入；未知绑定和普通本地函数不被猜测为副作用。
 
-渲染对照位于 [examples/rendered](../examples/rendered)。使用
+渲染对照位于 [examples/rendered](../examples/rendered/)。使用
 `cargo run --locked --example render_fixtures` 按 `marqdo.md.v1` 重新生成。

@@ -763,8 +763,7 @@ impl<'a> Engine<'a> {
         }
         Ok(serde_json::json!({
             "schema": "marqdo.knowledge.result",
-            "schema_version": 1,
-            "command": "query",
+                "command": "query",
             "success": true,
             "tool_version": crate::compiler::tool_version(),
             "snapshot_digest": self.snapshot_digest,

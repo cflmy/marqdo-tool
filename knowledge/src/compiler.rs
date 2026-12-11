@@ -601,15 +601,18 @@ pub fn check(args: &CheckArgs, marqdo_bin: Option<&Path>) -> Result<Output, Know
         store.integrity_check(false)?;
     }
 
-    diagnostics.sorted();
     // A plain check fails on a definite broken link. In explicit OKF mode the
     // OKF conformance rules tolerate broken links (they are reported as
     // notices), so only structural/metadata errors fail the bundle check.
-    let definite_broken = !args.okf
-        && diagnostics
-            .iter()
-            .any(|diagnostic| DEFINITE_BROKEN_REFERENCE.contains(&diagnostic.code.as_str()));
-    let failed = diagnostics.has_errors() || definite_broken || database_state == "stale";
+    if !args.okf {
+        for broken in DEFINITE_BROKEN_REFERENCE {
+            diagnostics.promote_to_error(broken);
+        }
+    }
+    diagnostics.sorted();
+    // Severity, the error count and `success` now describe the same failure;
+    // compile still treats these references as warnings and publishes.
+    let failed = diagnostics.has_errors() || database_state == "stale";
     let payload = serde_json::json!({
         "documents": snapshot.files.len(),
         "errors": diagnostics.error_count(),
@@ -993,7 +996,6 @@ fn result_envelope(
 ) -> serde_json::Value {
     serde_json::json!({
         "schema": "marqdo.knowledge.result",
-        "schema_version": 1,
         "command": command,
         "success": success,
         "tool_version": TOOL_VERSION,

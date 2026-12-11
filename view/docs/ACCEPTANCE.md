@@ -1,6 +1,6 @@
-# 验收状态（marqdo-view 0.3.0 / rc.6 契约）
+# 验收状态（历史基线：marqdo-view 0.3.0 / rc.6 契约）
 
-> 本文件定义**当前**验收基线，不代替机器证据。`PASS/FAIL/UNVERIFIED` 只以
+> **历史基线。** 当前产品/契约身份以 [`STATUS.md`](STATUS.md) 为准（`marqdo-view 3.1.1-beta.1` 对 CLI `3.1.1-beta.2`，无版本 `marqdo.analysis` / `marqdo.observation`）。本文件保留 0.3.0 / rc.6 的门禁定义，不代替机器证据。`PASS/FAIL/UNVERIFIED` 只以
 > `docs/evidence/<CLI-SOURCE-SHA>/manifest.json` 为准；manifest 生成前，全部
 > P0 门禁为 `UNVERIFIED`。`UNVERIFIED`、`PARTIAL`、`WARN` 不得写成 `PASS`。
 

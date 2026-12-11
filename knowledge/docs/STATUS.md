@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-09 (release line `3.1.1-beta.1`, versionless Analysis).
+Last updated: 2026-12-11 (release candidate `3.1.1-beta.2`, versionless Analysis).
 Evidence-based: this file lists what the code does and what was actually
 executed. Anything not listed as verified is **NOT RUN** and must not be claimed
 as passing.
@@ -9,7 +9,7 @@ as passing.
 
 | Item | Value |
 | --- | --- |
-| Knowledge version | `3.1.1-beta.1` (beta; independent release) |
+| Knowledge version | `3.1.1-beta.2` (beta; independent release candidate) |
 | Upstream CLI | Marqdo `3.1.1-beta.2`, public source `97fc603da8cb0fa4bd62a161ba7e869331c89102` |
 | Analysis contract | `marqdo.analysis` with no protocol version; consumes `document_ast` and `function_signature` |
 | Tool manifest | `requires.protocols` only; no `schema_version`, `api_revision` or `analysis` |

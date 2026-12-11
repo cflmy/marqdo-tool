@@ -121,7 +121,6 @@ fn hits_return_a_stable_location_and_evidence_status() {
         .unwrap()
         .starts_with("sha256:"));
     assert_eq!(value["schema"], "marqdo.knowledge.result");
-    assert_eq!(value["schema_version"], 1);
 }
 
 #[test]

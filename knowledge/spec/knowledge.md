@@ -12,7 +12,7 @@ there is never a second active contract.
 {
   "schema": "marqdo.cli-tool",
   "name": "marqdo-knowledge",
-  "version": "3.1.1-beta.1",
+  "version": "3.1.1-beta.2",
   "command": "knowledge",
   "entrypoint": "bin/marqdo-knowledge",
   "requires": {
@@ -96,7 +96,6 @@ stream and no per-query bespoke format.
 ```json
 {
   "schema": "marqdo.knowledge.result",
-  "schema_version": 1,
   "command": "query",
   "success": true,
   "snapshot_digest": "sha256:...",
@@ -131,9 +130,10 @@ carry no fabricated path, span or snippet.
 
 ### 3.1.1 Candidate location and evidence (additive)
 
-Every hit may carry two optional objects. They are additive within
-`schema_version: 1`: consumers must ignore unknown fields and must not treat
-their absence as an error (older databases predate them).
+Every hit may carry two optional objects. They are additive fields on the
+single current `marqdo.knowledge.result` contract: consumers must ignore
+unknown fields and must not treat their absence as an error (older databases
+predate them).
 
 ```json
 "location": {
@@ -190,7 +190,6 @@ their absence as an error (older databases predate them).
 ```json
 {
   "schema": "marqdo.knowledge.error",
-  "schema_version": 1,
   "command": "query",
   "success": false,
   "error": {"code": "knowledge.database_missing", "message": "...", "hints": [], "exit_code": 2}

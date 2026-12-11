@@ -645,6 +645,18 @@ pub fn resolve_link_path(from_doc: &str, raw_target: &str) -> Result<String, Str
     if is_absolute {
         return Err("target is an absolute path".to_string());
     }
+    // A trailing slash marks a directory link. Directories are navigation
+    // targets, not knowledge documents: keep the marker so the graph records
+    // `not_loaded` instead of misclassifying the link as an invalid path.
+    let directory_target = raw_target.ends_with('/');
+    let target = if directory_target {
+        raw_target.trim_end_matches('/')
+    } else {
+        raw_target
+    };
+    if target.is_empty() {
+        return Err("target is empty".to_string());
+    }
     let mut stack: Vec<&str> = if from_doc.is_empty() {
         Vec::new()
     } else {
@@ -652,7 +664,7 @@ pub fn resolve_link_path(from_doc: &str, raw_target: &str) -> Result<String, Str
         segments.pop();
         segments
     };
-    for segment in raw_target.split('/') {
+    for segment in target.split('/') {
         match segment {
             "" => return Err("target contains an empty segment".to_string()),
             "." => continue,
@@ -671,7 +683,11 @@ pub fn resolve_link_path(from_doc: &str, raw_target: &str) -> Result<String, Str
     }
     let joined = stack.join("/");
     validate_relative_path(&joined).map_err(|message| format!("invalid target: {message}"))?;
-    Ok(joined)
+    Ok(if directory_target {
+        format!("{joined}/")
+    } else {
+        joined
+    })
 }
 
 /// Convert an absolute path to a normalised relative `Path` for messages and

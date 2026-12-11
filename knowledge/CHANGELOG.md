@@ -1,3 +1,22 @@
+## 3.1.1-beta.2
+
+- Accept schema-valid `None` literals: `literal` validation now requires
+  `value` only for int/float/text/bool and rejects it for `none`, matching the
+  public `marqdo.analysis` schema.
+- Allow a nested Exec section unit to carry the owning FunctionId, matching
+  `spec/analysis.md`.
+- Fail closed with an actionable diagnostic when a knowledge root contains
+  independent Marqdo project roots: compile each project root or add a root
+  `marqdo.yaml`.
+- `check` promotes definite broken references to error severity before
+  computing `success`, so severity, `errors` and `success` agree; `compile`
+  remains warning-only and still publishes.
+- Treat directory links as `not_loaded` navigation instead of
+  `reference_invalid`.
+- Remove the retired `schema_version` member from the knowledge result/error
+  envelopes and the public contract; the stable `schema` identity names the one
+  current contract.
+
 ## 3.1.1-beta.1
 
 - Adopt the CLI `3.1.1-beta.2` versionless public Analysis contract (ADR-0077):

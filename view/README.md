@@ -2,9 +2,9 @@
 
 当前发行线：**`marqdo-view 3.1.1-beta.1`**，冻结 CLI `3.1.1-beta.2`，消费无版本 `marqdo.analysis` / `marqdo.observation`。
 
-Marqdo View（`0.3.0`）是一个独立的可执行文档阅读器：以**原始 Markdown 为阅读主体**，
+Marqdo View（`3.1.1-beta.1`）是一个独立的可执行文档阅读器：以**原始 Markdown 为阅读主体**，
 把冻结 `marqdo` CLI 的当前公开契约——无版本 `marqdo.analysis`（ADR-0077）与
-Observation revision 1——附着回原文，而不是把文档翻译成另一套语言。
+marqdo.observation——附着回原文，而不是把文档翻译成另一套语言。
 
 - 状态（唯一现状来源）：[`docs/STATUS.md`](docs/STATUS.md)
 - **当前分层与契约**：[`docs/architecture/observation-v1-and-analysis-v3.md`](docs/architecture/observation-v1-and-analysis-v3.md)
@@ -15,23 +15,23 @@ Observation revision 1——附着回原文，而不是把文档翻译成另一�
 - 冻结 CLI 合同审计：[`docs/audits/protocol-contract-0002.md`](docs/audits/protocol-contract-0002.md)
 - 兼容性：[`COMPATIBILITY.md`](COMPATIBILITY.md) / 变更：[`CHANGELOG.md`](CHANGELOG.md)
 
-> 0.3.0 只支持当前预发布契约：`marqdo 3.0.0-rc.6`（产品范围
-> `>=3.0.0-rc.3,<4.0.0`；验收固定 rc.6）。静态语义只有一个来源
-> `check --emit`（Analysis revision 3，含精确 source、Markdown AST、heading 作用域、
-> anchors 与状态化 references）；运行事实只有一条 Observation revision 1 事件序列
+> 当前冻结 CLI 为 `3.1.1-beta.2`：`3.1.1-beta.1` 的 View 只消费无版本的
+> `marqdo.analysis` / `marqdo.observation`（ADR-0077）。静态语义只有一个来源
+> `check --emit`（含精确 source、Markdown AST、heading 作用域、anchors 与状态化
+> references）；运行事实只有一条 `marqdo.observation` 事件序列
 > （`run`/`call --output jsonl`，原子快照 `--observation-file`）。旧格式显式拒绝，
 > 没有兼容分支、迁移器或运行时探测。
 
-## 能力（0.3.0 实现范围）
+## 能力（3.1.1-beta.1 实现范围）
 
-> 下表的“实现”表示当前代码路径按 rc.6 契约实现；`PASS/FAIL/UNVERIFIED` 的机器
+> 下表的“实现”表示当前代码路径按当前无版本契约实现；`PASS/FAIL/UNVERIFIED` 的机器
 > 验收结论只以 `docs/evidence/` 中绑定 CLI 源码 SHA 的
 > manifest 为准。new manifest 生成前，全部发布门禁在 STATUS 中保持 `UNVERIFIED`。
 
 | 能力 | 状态 |
 |---|---|
 | Markdown + GFM、源码态、项目图片、跨页锚点、离线数学 | 实现 |
-| 单一静态源：`check --emit` Analysis revision 3（source/document/units/anchors/functions/calls/resources/diagnostics） | 实现；不读取 `inspect --ast` 作为机器来源 |
+| 单一静态源：`check --emit` 当前 `marqdo.analysis`（source/document/units/anchors/functions/calls/resources/diagnostics） | 实现；不读取 `inspect --ast` 作为机器来源 |
 | heading_span（标题 UI/目录/锚点）与完整 span（section 高亮/切片/归属） | 实现 |
 | 引用状态 resolved / not_loaded / missing / ambiguous / external / outside_scope / invalid | 实现；`not_loaded` 显示“未核验”，不是断链 |
 | 本机 Live 阅读（默认 `127.0.0.1`，只读 API + 显式执行端点） | 实现 |
@@ -52,11 +52,11 @@ Observation revision 1——附着回原文，而不是把文档翻译成另一�
 ## 安装
 
 ```bash
-# 1) 取得官方冻结 CLI 发布包（验收固定 3.0.0-rc.6）
-MARQDO_BIN=/absolute/path/to/marqdo-3.0.0-rc.6-x86_64-unknown-linux-gnu/marqdo
-"$MARQDO_BIN" --version   # marqdo 3.0.0-rc.6
+# 1) 取得官方冻结 CLI 发布包（验收固定 3.1.1-beta.2）
+MARQDO_BIN=/absolute/path/to/marqdo-3.1.1-beta.2-x86_64-unknown-linux-gnu/marqdo
+"$MARQDO_BIN" --version   # marqdo 3.1.1-beta.2
 
-# 2) 构建并制作 CLI Tool revision 1 bundle
+# 2) 构建并制作当前 CLI Tool bundle（`requires.protocols`）
 ./scripts/package.sh
 # → dist/marqdo-view/tool.json + dist/marqdo-view/bin/marqdo-view
 
@@ -115,8 +115,8 @@ ReaderRenderer（唯一模板，Live/Export 共用）
 PresentationModel（reader::assemble / reader::model）
       │
 CLI 适配层（唯一知道 argv / 环境变量 / 退出码语义）
-  ├─ check --emit → Analysis revision 3 精确字节
-  └─ run|call --output jsonl [--observation-file] → Observation revision 1 流/快照
+  ├─ check --emit → 当前 `marqdo.analysis` 精确字节
+  └─ run|call --output jsonl [--observation-file] → `marqdo.observation` 流/快照
       │
 解码 + 结构校验（protocol 模块：schema/revision/必需字段/seq/终态/预算）
       │
@@ -183,7 +183,7 @@ scripts/check-no-legacy.sh   # G01：当前树 0 条旧契约残留（cmd 可单
 scripts/check-docs.sh        # G12：当前文档不把旧格式写成当前能力
 ```
 
-全链路验收使用 Rust 1.89 或更新版本，以及能运行官方 rc.6 的 Linux x86_64
+全链路验收使用 Rust 1.89 或更新版本，以及能运行官方 3.1.1-beta.2 的 Linux x86_64
 环境（glibc 2.39 起）。浏览器、显式运行和离线导出通过已安装的 Tool 执行。
 
 ```bash
@@ -202,7 +202,7 @@ cat docs/evidence/63776735e924ade279cdf59d5c733dc24bfdabbb/manifest.json
 ```bash
 MARQDO_BIN=... ./scripts/check-examples.sh   # 示例的真实 check/call/run（Observation v1）
 MARQDO_BIN=... ./scripts/test-no-exec.sh      # 打开/导出零副作用哨兵
-MARQDO_BIN=... ./scripts/test-contract.sh     # code + Tool revision 1 + verify + export
+MARQDO_BIN=... ./scripts/test-contract.sh     # code + CLI Tool contract + verify + export
 MARQDO_BIN=... ./scripts/test-export.sh       # 纯只读导出 + file:// Chromium
 ./scripts/test-security.sh                    # HTTP/路径/XSS/导出对抗
 MARQDO_BIN=... ./scripts/test-browser.sh      # 真实 Chromium 视觉/交互/响应式/运行
@@ -219,7 +219,7 @@ MARQDO_BIN=... VIEW_BIN=... python3 scripts/test-complete-reader.py
   `strict.unsupported_grant`），View 不伪装、不回退到 `project`。
 - `project` 不是 OS 沙箱；View 不继承 `marqdo.yaml` 的 capability 请求。
 - 变量/参数值：协议支持显式选择（`--observe-variable`/`--observe-parameter`，
-  Text 需 `--observe-text-values`），但 0.3.0 的 View **默认不请求、不展示**；
+  Text 需 `--observe-text-values`），但 3.1.1-beta.1 的 View **默认不请求、不展示**；
   内存/资源/句柄永不发布。
 - `not_loaded` 引用只表示当前 catalog 未核验，不是断链；需要 `check --refs`
   才能核验普通本地链接，且 `--refs` 的字节摘要不能用于运行绑定。

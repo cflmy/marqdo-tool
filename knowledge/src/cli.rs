@@ -244,7 +244,6 @@ fn print_json_error(command: &Command, error: &KnowledgeError) {
     };
     let envelope = serde_json::json!({
         "schema": "marqdo.knowledge.error",
-        "schema_version": 1,
         "command": name,
         "success": false,
         "error": {
@@ -256,9 +255,7 @@ fn print_json_error(command: &Command, error: &KnowledgeError) {
     });
     match serde_json::to_string_pretty(&envelope) {
         Ok(text) => println!("{text}"),
-        Err(_) => println!(
-            "{{\"schema\":\"marqdo.knowledge.error\",\"schema_version\":1,\"success\":false}}"
-        ),
+        Err(_) => println!("{{\"schema\":\"marqdo.knowledge.error\",\"success\":false}}"),
     }
 }
 

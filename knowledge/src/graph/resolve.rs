@@ -942,6 +942,9 @@ impl<'a> Resolver<'a> {
                 return PathResolution::Invalid(message);
             }
         };
+        if rel.ends_with('/') {
+            return PathResolution::NotLoaded;
+        }
         if self.docs.contains_key(rel.as_str()) {
             return PathResolution::Document(rel);
         }

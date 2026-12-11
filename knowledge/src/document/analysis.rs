@@ -557,7 +557,11 @@ fn merge_module(
             diagnostics.push(
                 Diagnostic::error(
                     code::ANALYSIS_CONTEXT_CONFLICT,
-                    "the same module identity reports different source bytes in one compilation",
+                    format!(
+                        "module identity `{}` reports different sources in one compilation; \
+                         compile each Marqdo project root separately or add a root marqdo.yaml",
+                        candidate.module_id
+                    ),
                 )
                 .with_path(&candidate.facts.rel_path),
             );
@@ -581,7 +585,8 @@ fn merge_module(
                 Diagnostic::error(
                     code::ANALYSIS_CONTEXT_CONFLICT,
                     format!(
-                        "two Analysis contexts map different modules to `{}`; the contexts are not merged",
+                        "two Analysis contexts map different modules to `{}`; \
+                         compile each Marqdo project root separately or add a root marqdo.yaml",
                         candidate.facts.rel_path
                     ),
                 )
@@ -999,6 +1004,19 @@ fn validate_unit(
                 issues.push(
                     error(format!("function unit `{}` must be in exec mode", unit.id))
                         .with_path(path),
+                );
+            }
+        }
+        UnitKindA::Section => {
+            // A nested Exec section belongs to the enclosing Exec H2 function;
+            // the Analysis contract explicitly allows `function` here.
+            if unit.function.is_some() && unit.mode != Mode::Exec {
+                issues.push(
+                    error(format!(
+                        "section unit `{}` owns a function outside exec mode",
+                        unit.id
+                    ))
+                    .with_path(path),
                 );
             }
         }
@@ -1578,11 +1596,21 @@ fn validate_expression(
         .ok_or_else(|| "expression kind is missing".to_string())?;
     match kind {
         "literal" => {
-            require_keys(
-                value,
-                &["kind", "type", "value", "span"],
-                "literal expression",
-            )?;
+            let object = value
+                .as_object()
+                .ok_or_else(|| "literal expression must be an object".to_string())?;
+            for key in object.keys() {
+                if !["kind", "type", "value", "span"].contains(&key.as_str()) {
+                    return Err(format!("literal expression has unknown attribute `{key}`"));
+                }
+            }
+            for key in ["kind", "type", "span"] {
+                if !object.contains_key(key) {
+                    return Err(format!(
+                        "literal expression is missing required attribute `{key}`"
+                    ));
+                }
+            }
             span_value(&object["span"], source, "literal expression")?;
             match object["type"].as_str() {
                 Some("int") => {
@@ -1618,8 +1646,9 @@ fn validate_expression(
                     }
                 }
                 Some("none") => {
-                    if !object["value"].is_null() {
-                        return Err("none literal value must be null".to_string());
+                    // The public schema forbids `value` for `none`.
+                    if object.contains_key("value") {
+                        return Err("none literal must not carry a value".to_string());
                     }
                 }
                 Some(other) => return Err(format!("unknown literal type `{other}`")),
@@ -1792,9 +1821,9 @@ fn validate_callee(value: &serde_json::Value, source: &[u8], depth: usize) -> Re
 ///
 /// An empty string means the selected root is the project root. A non-empty
 /// value means the selected root is an explicitly selected subdirectory (for
-/// example `history`). `None` means the entry could not be located in the
-/// artifact; callers then keep the project-relative paths and the compiler
-/// reports the uncovered document instead of guessing a binding.
+/// example `history`). `None` means the entry does not map onto a single
+/// project root; callers keep the project-relative paths and the compiler
+/// reports the conflict instead of guessing a binding.
 fn project_path_prefix(artifact: &Artifact, entry_rel: &str) -> Option<String> {
     if artifact
         .modules
@@ -2166,6 +2195,20 @@ mod tests {
     }
 
     #[test]
+    fn independent_package_subdirectory_is_mapped_onto_the_selected_root() {
+        let mut value: serde_json::Value = serde_json::from_str(FIXTURE).unwrap();
+        let module_id = "root:default::index.mq.md";
+        value["modules"][0]["relative_path"] = serde_json::json!("index.mq.md");
+        value["modules"][0]["id"] = serde_json::json!(module_id);
+        value["project"]["entry_module_id"] = serde_json::json!(module_id);
+        let artifact: Artifact = serde_json::from_value(value).unwrap();
+
+        // Independent package roots cannot be merged under one Analysis
+        // identity; the compiler fails closed with an actionable diagnostic.
+        assert_eq!(project_path_prefix(&artifact, "a/index.mq.md"), None);
+    }
+
+    #[test]
     fn committed_lazy_log_fixture_has_no_function_identity() {
         // A history/experience record uses adjacent top-level `# @knowledge`
         // and `# @exec` sections with lazy prose. The real Analysis artifact
@@ -2384,6 +2427,21 @@ mod tests {
             "span": {"start": 0, "end": 1}
         });
         assert!(validate_expression(&good, source, 0).is_ok());
+    }
+
+    #[test]
+    fn none_literal_matches_the_public_schema() {
+        let source = b"";
+        let ok = serde_json::json!({
+            "kind": "literal", "type": "none", "span": {"start": 0, "end": 0}
+        });
+        assert!(validate_expression(&ok, source, 0).is_ok());
+        // The schema's `none` branch forbids carrying a value.
+        let bad = serde_json::json!({
+            "kind": "literal", "type": "none", "value": null,
+            "span": {"start": 0, "end": 0}
+        });
+        assert!(validate_expression(&bad, source, 0).is_err());
     }
 
     #[test]
