@@ -317,6 +317,10 @@ function localHostOnly(url) {
       "observation event list rendered",
       (await page.locator("#mq-run-events li").count()) > 0
     );
+    const loopVisits = page.locator('[data-statement-kind="loop"] .mq-side-visits');
+    check("every loop test has a visit", (await loopVisits.locator("option").count()) === 4);
+    await loopVisits.selectOption({ index: 3 });
+    check("last loop test shows exit", (await loopVisits.locator("..").innerText()).includes("退出循环"));
     check(
       "stdout rendered escaped",
       (await page.locator("#mq-run-stdout").innerText()).includes("0")
@@ -346,6 +350,78 @@ function localHostOnly(url) {
     await page.click('.mq-dock-btn[data-action="clear"]');
     check("clear hides run panel", !(await page.locator("#mq-run-panel").isVisible()));
     check("page was never reloaded by the run", (await page.title()).includes("Marqdo"));
+  }
+
+  if (projectName === "order-delivery") {
+    await page.setViewportSize({ width: 1600, height: 1120 });
+    const run = async (capture) => {
+      await page.click('.mq-dock-btn[data-action="run"]');
+      check("observation consent starts clean", (await page.locator("#mq-observe-selection").getAttribute("open")) === null);
+      if (capture) {
+        await page.locator("#mq-observe-selection summary").click();
+        await page.locator("#mq-observe-parameters").fill("subtotal\npickup");
+        await page.locator("#mq-observe-variables").fill("shipping\nsmall\nfree\nstore");
+        check("preview identifies the selected names",
+          (await page.locator("#mq-run-command").innerText()).includes("--observe-parameter subtotal"));
+      }
+      await page.click('[data-action="run-confirm"]');
+      await page.locator('body[data-run-state="succeeded"]').waitFor();
+    };
+    const quote = page.locator('[data-invocation-for$=".quote"]');
+    const choices = quote.locator("select");
+    const branches = page.locator('[data-execution-owner$=".quote"][data-statement-kind="branch"]');
+    const notes = branches.locator(".mq-side-value");
+    await run(false);
+    check("structural capture keeps branches but omits argument values",
+      (await quote.locator(".mq-invocation-params").innerText()).includes("subtotal = Int · 未采集"));
+    check("same function exposes all three independent frames", (await choices.locator("option").count()) === 3);
+    const firstRun = await page.locator("#mq-run-audit-items dt", { hasText: "CLI 生产者 / Observation run_id" })
+      .evaluate((node) => node.nextElementSibling.textContent);
+    await run(true);
+    check("first order enters the final arm", (await notes.allTextContents()).join("|") === "不成立 · 跳过分支|不成立 · 跳过分支|成立 · 进入分支");
+    check("table amounts align right under the reader CSP",
+      await page.locator(".mq-document td").nth(1).evaluate((cell) => getComputedStyle(cell).textAlign) === "right");
+    check("observed argument is shown without guessing the nested result",
+      (await quote.innerText()).includes("subtotal = 64") && (await quote.innerText()).includes("返回 Int · 仅类型"));
+    check("shipping variable records 8",
+      (await page.locator('[data-execution-owner$=".quote"][data-statement-kind="assign"] .mq-side-value').allTextContents()).join("") === "shipping = 8");
+    await page.locator('svg [data-observed="true"]').first().waitFor({ state: "attached" });
+    check("each drawn line is attached to a side note",
+      await page.locator("svg [data-connector-for]").evaluateAll((lines) => lines.every((line) =>
+        document.querySelector(`.mq-execution-site[data-source-id="${line.dataset.connectorFor}"][data-note-rail] > .mq-side-note`))));
+    async function captureQuote(name) {
+      if (!screenshotDir) return;
+      await page.locator("[data-invocation-for$='.quote']").evaluate((node) => {
+        window.scrollBy(0, node.getBoundingClientRect().top - 180);
+      });
+      await page.locator("#mq-toast").waitFor({ state: "hidden" });
+      await page.screenshot({ path: path.join(screenshotDir, name) });
+    }
+    await captureQuote("order-delivery-shipping.png");
+    await choices.selectOption({ index: 1 });
+    check("second call updates the parameter and shows its own else-if decision",
+      (await quote.innerText()).includes("subtotal = 108") &&
+      (await notes.allTextContents()).join("|") === "不成立 · 跳过分支|成立 · 进入分支");
+    await page.locator('[data-execution-owner$=".main"] [data-action="jump-invocation"]').last().click();
+    check("call-site button selects the third invocation",
+      (await quote.innerText()).includes("pickup = true") &&
+      (await notes.allTextContents()).join("|") === "成立 · 进入分支");
+    await captureQuote("order-delivery-pickup.png");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator("svg [data-connector-for]").first().waitFor({ state: "detached" });
+    check("mobile keeps the note inside the reading column",
+      await page.locator(".mq-side-value", { hasText: "成立 · 进入分支" }).isVisible() &&
+      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await captureQuote("order-delivery-mobile.png");
+    const previousRun = page.locator("#mq-run-history");
+    await previousRun.selectOption({ index: 1 });
+    const shownRun = await page.locator("#mq-run-audit-items dt", { hasText: "CLI 生产者 / Observation run_id" })
+      .evaluate((node) => node.nextElementSibling.textContent);
+    check("history replays the correct observation without executing", shownRun === firstRun && submittedRuns === 2 &&
+      (await quote.locator(".mq-invocation-params").innerText()).includes("未采集"));
+    await page.click('.mq-dock-btn[data-action="clear"]');
+    check("clearing notes removes runtime information", !(await quote.isVisible()) &&
+      (await page.locator(".mq-run-chip").count()) === 0);
   }
 
   if (projectName === "function-params.mq.md") {

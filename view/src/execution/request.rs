@@ -18,6 +18,7 @@ pub const MAX_PARAMETERS: usize = 32;
 pub const MAX_EXPRESSION_CHARS: usize = 4096;
 pub const MAX_GRANT_GLOBS: usize = 16;
 pub const MAX_GRANT_CHARS: usize = 256;
+pub const MAX_OBSERVATION_NAMES: usize = 16;
 pub const MAX_CLIENT_REQUEST_ID_CHARS: usize = 128;
 
 #[derive(Debug, Clone, Deserialize)]
@@ -32,6 +33,8 @@ pub struct RunRequest {
     pub mode: String,
     #[serde(default)]
     pub grants: GrantRequest,
+    #[serde(default)]
+    pub observe: ObserveRequest,
     pub client_request_id: String,
 }
 
@@ -64,6 +67,14 @@ pub struct GrantRequest {
     pub write: Vec<String>,
 }
 
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ObserveRequest {
+    pub parameters: Vec<String>,
+    pub variables: Vec<String>,
+    pub text: bool,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RunMode {
     Pure,
@@ -89,6 +100,7 @@ pub struct ValidatedRequest {
     pub analysis_digest: String,
     pub mode: RunMode,
     pub grants: Grants,
+    pub observe: ObserveRequest,
     pub client_request_id: String,
 }
 
@@ -115,6 +127,7 @@ pub struct ExecutionPlan {
     pub arguments: Vec<(String, String)>,
     pub mode: RunMode,
     pub grants: Grants,
+    pub observe: ObserveRequest,
     pub analysis_digest: String,
     pub client_request_id: String,
 }
@@ -173,6 +186,7 @@ impl ValidatedRequest {
                 .collect(),
             mode: self.mode,
             grants: self.grants,
+            observe: self.observe,
             analysis_digest: self.analysis_digest,
             client_request_id: self.client_request_id,
         })
@@ -224,6 +238,7 @@ pub fn validate_request(body: &[u8]) -> ViewResult<ValidatedRequest> {
     }
 
     let (mode, grants) = validate_mode_and_grants(&request.mode, &request.grants)?;
+    validate_observation_selection(&request.observe)?;
 
     Ok(ValidatedRequest {
         document,
@@ -232,8 +247,30 @@ pub fn validate_request(body: &[u8]) -> ViewResult<ValidatedRequest> {
         analysis_digest: request.analysis_digest,
         mode,
         grants,
+        observe: request.observe,
         client_request_id: request.client_request_id,
     })
+}
+
+fn validate_observation_selection(observe: &ObserveRequest) -> ViewResult<()> {
+    let count = observe.parameters.len() + observe.variables.len();
+    if count > MAX_OBSERVATION_NAMES || (count == 0 && observe.text) {
+        return Err(ViewError::RunInvalid {
+            detail: format!("请填写要采集的确切参数名或变量名，合计最多 {MAX_OBSERVATION_NAMES} 项。选择文本值时至少填写一项。"),
+        });
+    }
+    for names in [&observe.parameters, &observe.variables] {
+        let mut seen = std::collections::HashSet::new();
+        for name in names {
+            if name.starts_with('-') || validate_parameter_name(name).is_err() || !seen.insert(name)
+            {
+                return Err(ViewError::RunInvalid {
+                    detail: format!("观察名称 {name:?} 无效或重复。请填写文稿中的确切名称，每行一项，且名称不得以 '-' 开头。"),
+                });
+            }
+        }
+    }
+    Ok(())
 }
 
 fn validate_client_request_id(value: &str) -> ViewResult<()> {
@@ -560,6 +597,36 @@ mod tests {
         let mut project_without_globs = base;
         project_without_globs["mode"] = serde_json::json!("project");
         assert!(validate_request(project_without_globs.to_string().as_bytes()).is_ok());
+    }
+
+    #[test]
+    fn observation_selection_is_explicit_and_bounded() {
+        let mut request = serde_json::json!({
+            "document": "index.mq.md",
+            "target": {"kind": "entry"},
+            "analysis_digest": format!("sha256:{}", "a".repeat(64)),
+            "client_request_id": "req-1"
+        });
+        let default = validate_request(request.to_string().as_bytes()).unwrap();
+        assert!(default.observe.parameters.is_empty() && !default.observe.text);
+
+        request["observe"] =
+            serde_json::json!({"parameters": ["金额"], "variables": ["合计"], "text": true});
+        let chosen = validate_request(request.to_string().as_bytes()).unwrap();
+        assert_eq!(chosen.observe.parameters, ["金额"]);
+        assert_eq!(chosen.observe.variables, ["合计"]);
+        assert!(chosen.observe.text);
+
+        for invalid in [
+            serde_json::json!({"parameters": ["--allow-read"]}),
+            serde_json::json!({"parameters": ["金额", "金额"]}),
+            serde_json::json!({"text": true}),
+            serde_json::json!({"variables": (0..17).map(|i| format!("v{i}")).collect::<Vec<_>>()}),
+        ] {
+            request["observe"] = invalid;
+            let error = validate_request(request.to_string().as_bytes()).unwrap_err();
+            assert_eq!(error.code(), "view.run_invalid");
+        }
     }
 
     #[test]

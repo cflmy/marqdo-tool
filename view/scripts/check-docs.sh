@@ -18,14 +18,14 @@ hit() {
   fail=1
 }
 
-baseline='3\.1\.1-beta\.1'
+baseline='3\.1\.1-beta\.2'
 historical='历史|historical|superseded|被取代|0\.3\.0|rc\.6|retired|退役'
 retired_member='api_revision|MARQDO_API_REVISION|schema_version'
 
 for file in README.md COMPATIBILITY.md docs/STATUS.md; do
   [[ -f "$file" ]] || { hit "missing doc" "$file"; continue; }
   grep -q 'marqdo\.analysis' "$file" || hit "contract drift" "$file: no marqdo.analysis baseline"
-  grep -qE "$baseline" "$file" || hit "version drift" "$file: no current View 3.1.1-beta.1"
+  grep -qE "$baseline" "$file" || hit "version drift" "$file: no current View 3.1.1-beta.2"
 done
 
 for file in README.md COMPATIBILITY.md docs/STATUS.md docs/ACCEPTANCE.md; do
@@ -45,8 +45,8 @@ grep -q 'requires\.protocols' COMPATIBILITY.md || hit "contract drift" "COMPATIB
 grep -q '>=3\.1\.1-beta\.2,<4\.0\.0' COMPATIBILITY.md \
   || hit "product range drift" "COMPATIBILITY.md: expected >=3.1.1-beta.2,<4.0.0"
 
-grep -q '^## 3\.1\.1-beta\.1' CHANGELOG.md \
-  || hit "CHANGELOG current entry" "CHANGELOG.md: no 3.1.1-beta.1 entry"
+grep -q '^## 3\.1\.1-beta\.2' CHANGELOG.md \
+  || hit "CHANGELOG current entry" "CHANGELOG.md: no 3.1.1-beta.2 entry"
 
 if [[ "$fail" -ne 0 ]]; then
   cat >&2 <<'EOF'

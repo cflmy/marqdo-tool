@@ -83,6 +83,7 @@ run_suite() {
 mkdir -p "$repo_root/tests/.cache" "$MQ_SCREENSHOT_DIR"
 run_suite examples/welcome
 run_suite examples/control-flow
+run_suite examples/order-delivery
 run_suite examples/function-params.mq.md
 run_suite examples/circle-area.mq.md
 run_suite tests/fixtures/security-project

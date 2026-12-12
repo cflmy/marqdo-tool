@@ -1,6 +1,6 @@
 # marqdo-view 现状（STATUS）
 
-> 最后更新：2026-12-09。当前目标：`marqdo-view 3.1.1-beta.1`，消费
+> 最后更新：2026-12-12。当前目标：`marqdo-view 3.1.1-beta.2`，消费
 > `marqdo 3.1.1-beta.2` 的无版本 `marqdo.analysis` / `marqdo.observation`。
 > 下方 0.3.0 / rc.6 章节为被取代的历史记录，不再描述现行合同。
 > 机器证据只认绑定 CLI 源码 SHA 的 manifest；未生成的证据一律 `UNVERIFIED`。
@@ -9,7 +9,7 @@
 
 | 项 | 值 |
 |---|---|
-| View 产品版本 | `3.1.1-beta.1` |
+| View 产品版本 | `3.1.1-beta.2` |
 | 产品范围 | `>=3.1.1-beta.2,<4.0.0` |
 | CLI Tool | `marqdo.cli-tool`：`requires.protocols`，无版本成员 |
 | 静态语义 | 无版本 `marqdo.analysis`（ADR-0077） |
@@ -122,7 +122,7 @@ RC.6 候选须重新执行 G01–G12。任一 P0 门禁为 `FAIL` 或 `UNVERIFIE
 - SSE 只推送 View 生命周期与 Observation 摘要，不承诺逐字 stdout/Token 流。
 - 观测侧注采用内联分组 chip，而非 SVG 曲线。
 - 像素级人工视觉比对与完整 screen-reader 走查仍为 `UNVERIFIED`。
-- 最终 CI 状态来自同 SHA 完成的 Woodpecker 流水线，尚未取得对应证据的门禁保持 `UNVERIFIED`。
+- 最终 CI 状态来自同 SHA 完成的 GitHub Actions candidate/release run，尚未取得对应证据的门禁保持 `UNVERIFIED`。
 - 平台：Linux x86_64 glibc 正式验证；其他平台不声明支持。
 
 ## 历史

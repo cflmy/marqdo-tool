@@ -130,7 +130,8 @@ fn semantic_annotations_come_from_analysis_and_are_unique() {
     assert!(html.contains("data-statement-kind=\"branch\""));
     assert!(html.contains("data-statement-kind=\"assign\""));
     assert!(html.contains("mq-mode-badge"));
-    assert!(html.contains("EXEC"));
+    assert!(html.contains("data-mode=\"exec\">执行</span>"));
+    assert!(html.contains("data-mode=\"knowledge\">知识</span>"));
     assert!(html.contains("params(n: Int)"));
     let ids = heading_ids(&html);
     let mut deduped = ids.clone();

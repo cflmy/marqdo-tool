@@ -25,6 +25,11 @@ version="$("$CARGO" metadata --no-deps --format-version 1 \
 target="$("$CARGO" -vV 2>/dev/null | sed -n 's/^host: //p')"
 target="${target:-x86_64-unknown-linux-gnu}"
 
+if [[ -z "${MARQDO_BUILD_SOURCE_SHA:-}" ]] && git rev-parse --verify HEAD >/dev/null 2>&1; then
+  MARQDO_BUILD_SOURCE_SHA="$(git rev-parse HEAD)"
+  export MARQDO_BUILD_SOURCE_SHA
+fi
+
 echo "==> cargo build --release --locked"
 "$CARGO" build --release --locked
 

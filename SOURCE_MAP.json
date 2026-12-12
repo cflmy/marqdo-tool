@@ -12,11 +12,11 @@
     {
       "id": "view",
       "path": "view",
-      "projected_tree_digest": "sha256:5cbc9f4fb5407847345b1866afedc291044840a39ce6ee157ef61351db4fd81e",
+      "projected_tree_digest": "sha256:904ba858625491878d2aba0b29240586c2ca9cd367d7989b21c2c1feef31bd24",
       "repository": "marqdo-tool-view",
-      "source_sha": "d5bbdf33afdedb670958efb56e514f8b4a0b2118",
-      "source_tree_digest": "sha256:f364931254fe309692c8ac27187d33da90d57a99621abe7d2a269e934a7f698d",
-      "transform_digest": "sha256:d45c7f85d53ceea045373a79c359f992cefab905dba852ad0c1e1b6c9f73af7d"
+      "source_sha": "0cf35c0297807cc2b5b31015e45af3aea12f62aa",
+      "source_tree_digest": "sha256:45b1685a4558913c26553ff5386810b217a2a1bd37e4947217524d27701bd02e",
+      "transform_digest": "sha256:64ced63a16d4334383d57ac92077e90cb483132cd844d8808161d4af5f25be5a"
     },
     {
       "id": "knowledge",
@@ -60,14 +60,14 @@
       "path": ".github/workflows/release.yml"
     }
   ],
-  "projected_tree_digest": "sha256:9299bdcb1c29fd06831bce6571897724ce9092d0fcdf3de36dca7f7031d13cef",
+  "projected_tree_digest": "sha256:c2d45b1f507e109c1ef8753856c62ae93c6f9f5873e0e420f5ee85cc4c4b9fcc",
   "projection_policy_digest": "sha256:ecc8cb290ba975e07a5864f341dafdc6a352f6bf2e120a63b6e1d2c1b16360ca",
   "public_repository": "marqdo-tool",
   "schema": "marqdo.public-source-map",
   "schema_version": 1,
   "source": {
-    "domain_sha": "5f2005a1c664ac24bc1a17cb88d0958e98f69e88",
-    "root_sha": "c501ebb93204f256e67e7ef2cc14ddc047cf990b"
+    "domain_sha": "ac5cebb428ee4dea612a1f767f03c56fabdfc09a",
+    "root_sha": "cfd3ec92105d6b2c95e885215ca9e0f2b6cb7a89"
   },
   "transforms": [
     {

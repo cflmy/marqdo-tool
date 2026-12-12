@@ -177,6 +177,13 @@ pub struct SemanticArm {
     pub body: Vec<SemanticStatement>,
 }
 
+impl SemanticStatement {
+    pub fn annotation_spans(&self) -> impl Iterator<Item = (SourceSpan, Option<SourceSpan>)> + '_ {
+        std::iter::once((self.span, self.condition_span))
+            .chain(self.arms.iter().map(|arm| (arm.span, arm.condition_span)))
+    }
+}
+
 impl SemanticFunction {
     /// Depth-first statement walk in source order.
     pub fn flattened_statements(&self) -> Vec<&SemanticStatement> {
@@ -529,19 +536,27 @@ impl SemanticProjection {
         out
     }
 
-    /// The innermost statement whose span is contained in `inline_span`.
+    /// The innermost executable carrier contained in `inline_span`, including
+    /// each independently evaluated branch arm.
     pub fn statement_for_inline(
         &self,
         inline_span: SourceSpan,
-    ) -> Option<(&SemanticFunction, &SemanticStatement)> {
-        self.all_statements()
-            .into_iter()
-            .filter(|(_, statement)| {
-                statement.span.start >= inline_span.start
-                    && statement.span.end <= inline_span.end
-                    && !statement.span.is_empty()
+    ) -> Option<(&SemanticFunction, &SemanticStatement, SourceSpan)> {
+        self.functions
+            .iter()
+            .filter(|function| function.span.contains(inline_span))
+            .flat_map(|function| {
+                function
+                    .flattened_statements()
+                    .into_iter()
+                    .flat_map(move |statement| {
+                        statement
+                            .annotation_spans()
+                            .map(move |(site, _)| (function, statement, site))
+                    })
             })
-            .max_by_key(|(_, statement)| statement.span.start)
+            .filter(|(_, _, site)| inline_span.contains(*site) && !site.is_empty())
+            .max_by_key(|(_, _, site)| site.start)
     }
 
     pub fn resource_for_span(&self, span: SourceSpan) -> Option<&StaticResource> {

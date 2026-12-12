@@ -70,8 +70,9 @@ fn unicode_spans_are_exact_and_duplicate_returns_get_distinct_anchors() {
     assert_ne!(first.start, second.start);
 
     let html = render(&verified, "examples/unicode-spans", "index.mq.md");
-    // 3 anchored statements: branch header + two returns.
-    assert_eq!(html.matches("class=\"mq-anchor\"").count(), 3, "{html}");
+    // The declaration, two branch arms and two returns each have a source anchor.
+    assert_eq!(html.matches("class=\"mq-anchor\"").count(), 5, "{html}");
+    assert_eq!(html.matches("data-statement-kind=\"branch\"").count(), 2);
     let ids: Vec<&str> = html
         .split("data-source-id=\"")
         .skip(1)
@@ -127,8 +128,8 @@ fn knowledge_emphasis_never_becomes_an_execution_anchor() {
     let entry = project.entry().relative.clone();
     let verified = load("tests/golden/analysis-v3/mixed-modes.json", entry.as_str());
     let html = render(&verified, "examples/mixed-modes", entry.as_str());
-    // Exactly the four Exec statements are anchored (branch + assign + 2 returns).
-    assert_eq!(html.matches("class=\"mq-anchor\"").count(), 4, "{html}");
+    // One declaration, two branch arms, one assignment and two returns.
+    assert_eq!(html.matches("class=\"mq-anchor\"").count(), 6, "{html}");
     let knowledge_bold = "此处加粗是知识内容，不执行。";
     let position = html.find(knowledge_bold).expect("knowledge bold text");
     let before = &html[..position];

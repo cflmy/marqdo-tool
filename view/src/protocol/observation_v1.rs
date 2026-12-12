@@ -184,6 +184,8 @@ pub struct ObservedEvent {
     pub seq: u64,
     pub kind: ObservedKind,
     pub function_id: Option<String>,
+    pub frame_id: Option<String>,
+    pub parent_frame_id: Option<String>,
     pub module_id: Option<String>,
     /// Validated span in the event's own module.
     pub span: Option<SourceSpan>,
@@ -191,9 +193,14 @@ pub struct ObservedEvent {
     pub raw_span: Option<SourceSpan>,
     /// Entry-document statement span this event attaches to, if any.
     pub anchor_span: Option<SourceSpan>,
+    anchor_kind: Option<&'static str>,
     pub detail: Option<String>,
     pub operation: Option<String>,
     pub duration_micros: Option<u64>,
+    pub value_state: Option<String>,
+    pub value_type: Option<String>,
+    pub value_display: Option<String>,
+    pub parameter_source: Option<String>,
 }
 
 impl ObservedEvent {
@@ -596,13 +603,20 @@ impl ObservationDecoder {
             seq: raw.seq,
             kind: kind.clone(),
             function_id: None,
+            frame_id: None,
+            parent_frame_id: None,
             module_id: None,
             span: None,
             raw_span: None,
             anchor_span: None,
+            anchor_kind: None,
             detail: None,
             operation: None,
             duration_micros: None,
+            value_state: None,
+            value_type: None,
+            value_display: None,
+            parameter_source: None,
         };
         match kind {
             ObservedKind::StreamOpened => {
@@ -911,6 +925,7 @@ impl ObservationDecoder {
                     ));
                 }
                 event.function_id = opt_string(payload, "function_id");
+                event.frame_id = opt_string(payload, "frame_id");
                 event.module_id = opt_string(payload, "module_id");
                 event.detail = opt_string(payload, "detail");
                 event.operation = opt_string(payload, "operation");
@@ -920,8 +935,16 @@ impl ObservationDecoder {
                     kind,
                     ObservedKind::ParameterObserved | ObservedKind::VariableAssigned
                 ) {
+                    validate_frame_id(payload, kind.data_value())?;
                     self.validate_observed_value(payload, &kind)?;
-                    event.detail = event.detail.or_else(|| opt_string(payload, "name"));
+                    event.detail = opt_string(payload, "name");
+                    event.value_state = opt_string(payload, "value_state");
+                    event.value_type = opt_string(payload, "value_type");
+                    event.parameter_source = opt_string(payload, "source");
+                    event.value_display = payload
+                        .get("value")
+                        .filter(|value| !value.is_null())
+                        .map(display_value);
                 }
                 // Kind-specific required fields.
                 match kind {
@@ -947,6 +970,7 @@ impl ObservationDecoder {
                             self.root_frame_count += 1;
                             self.root_function_id = Some(function_id.to_owned());
                         }
+                        event.parent_frame_id = opt_string(payload, "parent_frame_id");
                         event.detail = Some(function_id.to_string());
                     }
                     ObservedKind::CallExit => {
@@ -1030,8 +1054,9 @@ impl ObservationDecoder {
                 event.module_id = Some(module_id);
             }
         }
-        if let Some(anchor) = self.anchor_for(&event) {
-            event.anchor_span = Some(anchor);
+        if let Some((span, kind)) = self.anchor_for(&event) {
+            event.anchor_span = Some(span);
+            event.anchor_kind = Some(kind);
         }
         self.count_event(&mut event);
         self.events.push(event.clone());
@@ -1118,6 +1143,16 @@ impl ObservationDecoder {
                     kind.data_value()
                 ));
             }
+            match payload["value"]["type"].as_str() {
+                Some("text") if capture.allow_text_values => {}
+                Some("unit" | "none" | "int" | "float" | "bool") => {}
+                _ => {
+                    return Err(format!(
+                        "{} carries a value outside the selected scalar capture policy",
+                        kind.data_value()
+                    ))
+                }
+            }
         }
         Ok(())
     }
@@ -1129,33 +1164,28 @@ impl ObservationDecoder {
             .ok_or_else(|| format!("Observation names unknown module {module_id:?}"))
     }
 
-    fn anchor_for(&self, event: &ObservedEvent) -> Option<SourceSpan> {
+    fn anchor_for(&self, event: &ObservedEvent) -> Option<(SourceSpan, &'static str)> {
         let span = event.span?;
         if event.module_id.as_deref() != Some(self.entry_module_id.as_str()) {
             return None;
         }
-        if matches!(event.kind, ObservedKind::CallEnter | ObservedKind::CallExit) {
-            return None;
+        match event.kind {
+            ObservedKind::CallExit => return None,
+            ObservedKind::ParameterObserved => return Some((span, "parameter")),
+            _ => {}
         }
         self.statements
             .iter()
-            .filter(|statement| {
-                statement.span == span
-                    || statement.condition_span == Some(span)
-                    || statement
-                        .arms
-                        .iter()
-                        .any(|arm| arm.condition_span == Some(span))
+            .flat_map(|statement| {
+                statement
+                    .annotation_spans()
+                    .map(|(site, condition)| (site, condition, statement.kind.data_value()))
             })
-            .min_by_key(|statement| statement.span.len())
-            .map(|statement| statement.span)
-            .or_else(|| {
-                self.statements
-                    .iter()
-                    .filter(|statement| statement.span.contains(span))
-                    .min_by_key(|statement| statement.span.len())
-                    .map(|statement| statement.span)
+            .filter(|(site, condition, _)| *condition == Some(span) || site.contains(span))
+            .min_by_key(|(site, condition, _)| {
+                (*site != span && *condition != Some(span), site.len())
             })
+            .map(|(site, _, kind)| (site, kind))
     }
 
     fn count_event(&mut self, event: &mut ObservedEvent) {
@@ -1509,27 +1539,18 @@ pub fn summary_json(run: &RunProjection, analysis: &SemanticProjection, stale: b
         .events
         .iter()
         .map(|event| {
-            let source = if stale {
-                None
-            } else {
-                event.anchor_span.and_then(|span| {
-                    analysis
-                        .all_statements()
-                        .into_iter()
-                        .find(|(_, statement)| statement.span == span)
-                        .map(|(_, statement)| {
-                            source_id(
-                                &analysis.module_id,
-                                span,
-                                &format!("statement-{}", statement.kind.data_value()),
-                            )
-                        })
-                })
-            };
+            let source = (!stale)
+                .then_some(event.anchor_span.zip(event.anchor_kind))
+                .flatten()
+                .map(|(span, kind)| {
+                    source_id(&analysis.module_id, span, &format!("statement-{kind}"))
+                });
             json!({
                 "seq": event.seq,
                 "kind": event.kind_label(),
                 "function_id": event.function_id,
+                "frame_id": event.frame_id,
+                "parent_frame_id": event.parent_frame_id,
                 "module_id": event.module_id,
                 "span": event.raw_span,
                 "anchor": if stale { Value::Null } else {
@@ -1540,6 +1561,10 @@ pub fn summary_json(run: &RunProjection, analysis: &SemanticProjection, stale: b
                 "detail": event.detail,
                 "operation": event.operation,
                 "duration_micros": event.duration_micros,
+                "value_state": event.value_state,
+                "value_type": event.value_type,
+                "value_display": event.value_display,
+                "parameter_source": event.parameter_source,
             })
         })
         .collect::<Vec<_>>();
@@ -1574,7 +1599,7 @@ pub fn summary_json(run: &RunProjection, analysis: &SemanticProjection, stale: b
             "entry": run.entry_event_count,
             "other_modules": run.other_event_count,
         },
-        "note": "Observation 已按 Analysis 原始字节摘要绑定；不包含未请求的参数值、变量值或秘密。",
+        "note": "Observation 已按 Analysis 原始字节摘要绑定。参数和变量的值仅在显式选择并实际采集时提供。",
     })
 }
 

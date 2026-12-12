@@ -766,12 +766,9 @@ fn build_run_options(plan: &ExecutionPlan, config: &ExecutionConfig) -> RunOptio
         observe_max_events: DEFAULT_OBSERVE_MAX_EVENTS,
         observe_max_bytes: DEFAULT_OBSERVE_MAX_BYTES,
         observe_max_value_bytes: DEFAULT_OBSERVE_MAX_VALUE_BYTES,
-        // View requests no variable/parameter values unless a future explicit
-        // consent path is added; text values additionally need the second
-        // confirmation. Empty here means the CLI records types only.
-        observe_variables: Vec::new(),
-        observe_parameters: Vec::new(),
-        observe_text_values: false,
+        observe_variables: plan.observe.variables.clone(),
+        observe_parameters: plan.observe.parameters.clone(),
+        observe_text_values: plan.observe.text,
     }
 }
 
@@ -1175,6 +1172,7 @@ mod tests {
             arguments: Vec::new(),
             mode: RunMode::Pure,
             grants: Grants::default(),
+            observe: Default::default(),
             analysis_digest: format!("sha256:{}", "a".repeat(64)),
             client_request_id: "req-1".to_string(),
         }
