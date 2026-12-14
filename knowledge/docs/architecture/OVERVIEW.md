@@ -93,10 +93,14 @@ front-matter metadata and extractable block text. `@exec` text in a plain
 ### 5.2 `.mq.md`
 
 Never re-parsed for program semantics. The core CLI reports module paths
-relative to the Marqdo project root; when the knowledge root is a selected
-subdirectory of that project, the adapter maps those paths onto the selected
-root and leaves out-of-root modules unindexed (they are not re-bound). The tool invokes the core CLI once per
-entry candidate:
+relative to the Marqdo project root. The adapter maps those paths onto the
+selected knowledge root in both directions: a selected subdirectory of a project
+strips the ancestor prefix, and a project nested inside the selected root gains
+its project-root prefix. A root may contain several independent project roots;
+module, function and callable identities are namespaced with
+`#scope=<project-root-relative path>` so `root:default` cannot collide or bind
+across projects. Out-of-root modules remain unindexed and are never re-bound.
+The tool invokes the core CLI once per entry candidate:
 
 ```text
 $MARQDO_BIN check <entry> --emit <private-temp-path>
@@ -110,6 +114,12 @@ module may be covered by several entries; it is merged only when identity and
 source digest agree, otherwise compilation is blocked with
 `knowledge.analysis_context_conflict`. The exact Analysis bytes are never
 published as a knowledge artifact.
+
+A published Std Bundle (`stdlib.json`, no `marqdo.yaml`) is a flat module tree.
+For static Analysis only, the tool copies its `.mq.md` bytes into a private
+temporary directory and writes a temporary project manifest there. The Bundle
+itself is never modified and the temporary manifest never becomes an input of
+the published projection.
 
 ### 5.3 OKF v0.3
 

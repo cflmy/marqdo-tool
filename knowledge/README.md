@@ -28,6 +28,32 @@ against that recorded scope. This is also how execution history is kept out of
 ordinary retrieval: exclude a nested history subtree from the normal compile and
 compile the history directory as its own explicit root.
 
+For a reviewed, long-lived scope, keep the globs in a plain UTF-8 file and pass
+it explicitly; the resolved patterns are still recorded in the database:
+
+```sh
+marqdo knowledge compile project --exclude-from docs/knowledge.scope
+```
+
+Pass an absolute scope file path or one relative to the working directory.
+Write one glob per line relative to the knowledge root. A UTF-8 BOM at the
+start, blank lines and lines starting with `#` are ignored.
+
+A knowledge root may contain several independent Marqdo project roots. The tool
+maps each project-relative module path onto the selected root and namespaces
+module, function and callable identities with `#scope=<project-root-relative
+path>`, so one database can cover a workspace without cross-project binding.
+Documents remain keyed by their root-relative path.
+
+A published Std Bundle (`stdlib.json`, no `marqdo.yaml`) is analysed through a
+private temporary project root generated from the Bundle metadata. Source bytes
+are copied without modification and the temporary manifest is never written
+into the Bundle:
+
+```sh
+marqdo knowledge compile /path/to/marqdo-stdlib-bundle
+```
+
 ```sh
 marqdo knowledge compile project --exclude 'history/**'   # ordinary knowledge
 marqdo knowledge query '归一化' --root project            # history never leaks in
@@ -38,9 +64,9 @@ marqdo knowledge query '上次失败的原因' --root project/history
 
 ## Release
 
-Current release candidate: **`3.1.1-beta.2`** (beta channel; Linux/Windows/macOS builds).
+Current release candidate: **`3.1.1-beta.4`**. The latest published beta on this line is `3.1.1-beta.3`.
 See [`CHANGELOG.md`](CHANGELOG.md) and
-[`docs/releases/3.1.1-beta.2.md`](docs/releases/3.1.1-beta.2.md) for what is
+[`docs/releases/3.1.1-beta.4.md`](docs/releases/3.1.1-beta.4.md) for what is
 included and what is explicitly NOT done. CI/CD configuration is described in
 [`docs/ci.md`](docs/ci.md); the release procedure is in
 [`docs/releasing.md`](docs/releasing.md).
@@ -65,17 +91,23 @@ analysis is an external dependency: this tool calls `$MARQDO_BIN` (or the
 explicit `--marqdo-bin` development override) with `check ENTRY --emit PATH`.
 Plain `.md` documents are parsed by this tool's own CommonMark/GFM projection;
 `.mq.md` documents always use the core CLI's current public Analysis contract
-(`marqdo.analysis`, revision 3).
+(`marqdo.analysis`).
 
 ## Commands
 
 ```text
-marqdo knowledge compile [ROOT] [--exclude GLOB ...] [--rebuild] [--json]
+marqdo knowledge compile [ROOT] [--exclude GLOB ...] [--exclude-from FILE ...]
+    [--rebuild] [--summary] [--json]
 marqdo knowledge check [ROOT] [--okf] [--json]
 marqdo knowledge query QUERY [--root ROOT] [--exact] [--kind KIND] [--limit N]
     [--depth N] [--relation KIND ...] [--reverse] [--slice document|execution|hybrid]
-    [--format markdown|json] [--snapshot] [--semantic]
+    [--format markdown|json] [--json] [--snapshot] [--semantic]
 ```
+
+Use `compile --summary` for counts by diagnostic code and up to three
+examples per code. Rerun with the same options, omit `--summary` and use
+`--json` for the full diagnostic report. Existing scripts can use
+`query --json` as a spelling of `query --format json`.
 
 See [`spec/knowledge.md`](spec/knowledge.md) for the contract,
 [`docs/architecture/OVERVIEW.md`](docs/architecture/OVERVIEW.md) for the

@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-11 (release candidate `3.1.1-beta.2`, versionless Analysis).
+Current candidate: [`3.1.1-beta.4`](releases/3.1.1-beta.4.md). The baseline below records beta.3.
 Evidence-based: this file lists what the code does and what was actually
 executed. Anything not listed as verified is **NOT RUN** and must not be claimed
 as passing.
@@ -9,8 +9,8 @@ as passing.
 
 | Item | Value |
 | --- | --- |
-| Knowledge version | `3.1.1-beta.2` (beta; independent release candidate) |
-| Upstream CLI | Marqdo `3.1.1-beta.2`, public source `97fc603da8cb0fa4bd62a161ba7e869331c89102` |
+| Knowledge version | `3.1.1-beta.3` (published beta baseline) |
+| Upstream CLI | Marqdo `3.1.1-beta.3`, public source `92d7829e23001acdae9e6896f95cdc9101db55f5` |
 | Analysis contract | `marqdo.analysis` with no protocol version; consumes `document_ast` and `function_signature` |
 | Tool manifest | `requires.protocols` only; no `schema_version`, `api_revision` or `analysis` |
 | Fixtures | `tests/fixtures/analysis/*.json` regenerated with the fixed beta.2 CLI; `retired/` holds fail-closed negatives |
@@ -20,8 +20,8 @@ as passing.
 
 > Historical note: the block below records the internal `0.1.0-beta` line. The
 > current independent release line is `3.1.0-beta.N`; the latest published
-> public prerelease at the time of writing is `knowledge-v3.1.0-beta.3`
-> (GitHub, 2026-12-08); the previous line was `knowledge-v3.1.0-beta.2`. Per-candidate and per-release evidence is recorded in
+> public prerelease before this candidate was `knowledge-v3.1.1-beta.2`
+> (GitHub, 2026-12-11); the previous line was `knowledge-v3.1.1-beta.1`. Per-candidate and per-release evidence is recorded in
 > the responsible Issue/PR and in `docs/releases/`, not duplicated here.
 
 - Channel: **beta** (`0.1.0-beta.3`), Linux x86_64. Not a stable claim.
@@ -70,6 +70,11 @@ as passing.
 | Single SQLite projection, constraints, atomic rebuild, transactional update, foreign-db refusal | implemented | `src/storage/*` tests, `tests/storage.rs` |
 | Derived FTS5 (CJK bigram) + gram + embedding indexes | implemented | `tests/storage.rs`, `tests/embedding.rs` |
 | Compile command incl. digest-based incremental facts reuse and conservative re-analysis bound | implemented | `tests/compile.rs` |
+| Compile summaries and full JSON diagnostics, UTF-8 BOM in scope files, and `query --json` compatibility | implemented | `tests/compile.rs`, [command contract](../spec/knowledge.md#2-commands) |
+| Unicode manifest identities and actionable parameter span rejection | implemented | Real CLI test in `tests/compile.rs`, invalid Analysis fixtures in `src/document/analysis.rs` |
+| Multiple independent Marqdo project roots in one database, namespaced identities and project-relative path mapping | implemented | `tests/compile.rs` (`independent_project_roots_share_one_database_without_identity_collisions`), `src/document/analysis.rs` tests |
+| `--exclude-from FILE` explicit scope input, recorded and replayed by `check`/`query` | implemented | `tests/compile.rs` (`exclude_from_file_*`) |
+| Published Bundle (`stdlib.json`, no `marqdo.yaml`) analysed through a private temporary project root | implemented | `tests/compile.rs` (`published_bundle_without_manifest_uses_a_private_analysis_root`) |
 | Check command (sources, references, database structure/currentness) | implemented | `tests/compile.rs`, `tests/query.rs` |
 | Exact / lexical / fuzzy / graph query, weighted RRF, bounded expansion | implemented | `src/query/*` tests, `tests/query.rs` |
 | Candidate location + evidence status (module/unit/anchor/span/digest, current/stale, `nature: unspecified`) | implemented | `tests/query.rs`, `spec/knowledge.md` §3.1.1/§4.1 |

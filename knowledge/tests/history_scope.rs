@@ -88,7 +88,9 @@ fn compile(root: &Path, exclude: &[&str], rebuild: bool) -> serde_json::Value {
         &CompileArgs {
             root: root.to_path_buf(),
             exclude: excludes(exclude),
+            exclude_from: Vec::new(),
             rebuild,
+            summary: false,
             json: true,
             embedding: EmbeddingArgs::default(),
         },
@@ -108,7 +110,9 @@ fn compile_with_embedding(
         &CompileArgs {
             root: root.to_path_buf(),
             exclude: excludes(exclude),
+            exclude_from: Vec::new(),
             rebuild: false,
+            summary: false,
             json: true,
             embedding,
         },
@@ -144,6 +148,7 @@ fn query_args(root: &Path, text: &str) -> QueryArgs {
         reverse: false,
         slice: None,
         format: OutputFormat::Json,
+        json: false,
         snapshot: false,
         semantic: false,
         embedding: EmbeddingArgs::default(),

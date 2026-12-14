@@ -55,7 +55,9 @@ fn compile(root: &Path, exclude: &[&str], bin: &Path) -> serde_json::Value {
                 .iter()
                 .map(|pattern| (*pattern).to_string())
                 .collect(),
+            exclude_from: Vec::new(),
             rebuild: false,
+            summary: false,
             json: true,
             embedding: EmbeddingArgs::default(),
         },
@@ -79,6 +81,7 @@ fn query(root: &Path, text: &str) -> serde_json::Value {
             reverse: false,
             slice: None,
             format: OutputFormat::Json,
+            json: false,
             snapshot: false,
             semantic: false,
             embedding: EmbeddingArgs::default(),

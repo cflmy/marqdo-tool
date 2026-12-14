@@ -1,6 +1,6 @@
 # Releasing marqdo-knowledge
 
-This project is on the **beta** channel (`3.1.0-beta.N` on the current release line); current version `3.1.0-beta.3`. A beta release claims
+This project is on the **beta** channel (`3.1.1-beta.N` on the current release line); current candidate `3.1.1-beta.4`. A beta release claims
 only what the pipeline and recorded evidence establish. It does **not** claim
 stable quality gates, and the development specification's §16 retrieval and
 performance targets remain NOT RUN.
@@ -15,7 +15,7 @@ checkout.
 1. `git status --porcelain` is clean, `Cargo.lock` is committed, all builds use
    `--locked`.
 2. `Cargo.toml`, `packaging/tool.json` and `spec/knowledge.md` carry the same
-   tool version (currently `0.1.0-beta.1`).
+   tool version (currently `3.1.1-beta.4`).
 3. `CHANGELOG.md`, `docs/releases/<version>.md`, `docs/STATUS.md` and
    `docs/ci.md` describe the same facts. No "implemented" claim without a test
    or executed evidence; no NOT RUN item presented as passing.
@@ -31,8 +31,24 @@ MARQDO_BIN=/path/to/marqdo scripts/ci.sh core   # real Analysis boundary
 cargo build --release --locked
 ```
 
-The Woodpecker/GitHub pipelines run the same gates. A green local run is not a
-substitute for the pipeline run recorded for the release commit, and vice versa.
+GitHub Actions is the only authoritative build/test/release platform. A green
+local run is not a substitute for the pipeline run recorded for the release
+commit, and vice versa. The local candidate for `3.1.1-beta.3` ran these gates
+against CLI `3.1.1-beta.3`; its publication status is recorded in
+`docs/releases/3.1.1-beta.3.md` and is **UNVERIFIED** until a real public run
+exists.
+
+## 2.1 Multiple roots, scope files and Bundles
+
+The candidate adds three contract-preserving capabilities that must be exercised
+on the release SHA:
+
+- `--exclude-from FILE` records the resolved globs in the same compile scope as
+  `--exclude`; `check`/`query` replay that scope.
+- A root containing several independent Marqdo project roots gets namespaced
+  identities (`#scope=<path>`); documents stay root-relative.
+- A published Bundle (`stdlib.json`, no `marqdo.yaml`) is analysed through a
+  private temporary project root; source bytes are never modified.
 
 ## 3. Build and verify the archive
 
@@ -84,9 +100,12 @@ release, asset or PASS.
 A beta release may be published with these documented gaps:
 
 - real-model semantic quality and §16 retrieval/performance benchmarks NOT RUN;
-- Linux x86_64 only;
+- this local candidate is Linux x86_64 only; Windows/macOS require the public
+  platform matrix and are NOT RUN until that run is recorded;
 - upstream batch Analysis interface unavailable in the pinned core (per-entry
   Analysis is used);
+- standard-library component modules still require the assembled Bundle when
+  their imports cross component repositories;
 - incremental compiles rewrite projection rows in one transaction (write-volume
   benchmark unmeasured);
 - OKF bundle-root absolute links only have OKF semantics in `check --okf`;

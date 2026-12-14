@@ -13,7 +13,7 @@
 //! this conservative bound). Plain-only changes never invoke the core CLI.
 
 use crate::cli::{CheckArgs, CompileArgs, Output};
-use crate::diagnostic::{code, Diagnostic, DiagnosticSet};
+use crate::diagnostic::{code, Diagnostic, DiagnosticSet, FULL_COMPILE_REPORT};
 use crate::document::analysis::{self, AnalysisBatch, ProjectContext};
 use crate::document::core_cli::CoreCli;
 use crate::document::discovery;
@@ -39,8 +39,7 @@ const DEFINITE_BROKEN_REFERENCE: [&str; 4] = [
 /// Compile or incrementally update one knowledge root.
 pub fn compile(args: &CompileArgs, marqdo_bin: Option<&Path>) -> Result<Output, KnowledgeError> {
     let outcome = compile_inner(args, marqdo_bin)?;
-    let diagnostics_text = render_diagnostics(&outcome.diagnostics);
-    let payload = serde_json::json!({
+    let mut payload = serde_json::json!({
         "mode": outcome.mode,
         "documents": outcome.stats.documents,
         "nodes": outcome.stats.nodes,
@@ -56,20 +55,35 @@ pub fn compile(args: &CompileArgs, marqdo_bin: Option<&Path>) -> Result<Output, 
         // directory, so an excluded history subtree stays excluded everywhere.
         "scope": outcome.scope,
     });
-    let envelope = result_envelope(
+    let summary = args.summary.then(|| outcome.diagnostics.summary());
+    let diagnostics = if let Some(summary) = &summary {
+        payload["diagnostic_summary"] = serde_json::json!(summary);
+        if !outcome.diagnostics.is_empty() {
+            payload["diagnostic_summary"]["hint"] = FULL_COMPILE_REPORT.into();
+        }
+        &[][..]
+    } else {
+        outcome.diagnostics.as_slice()
+    };
+    let mut envelope = result_envelope(
         "compile",
         true,
         &outcome.snapshot_digest,
         true,
         payload,
-        &outcome.diagnostics,
+        diagnostics,
     );
+    if let Some(summary) = &summary {
+        envelope["truncated"] = summary.truncated().into();
+    }
     let mut output =
         Output::ok(serde_json::to_string_pretty(&envelope).unwrap_or_else(|_| "{}".into()));
-    output.stderr = diagnostics_text;
-    // A compile that only produced warnings is still a success; blocking errors
-    // are returned as `KnowledgeError` before reaching this point.
-    output.exit_code = EXIT_OK;
+    if !args.json && !outcome.diagnostics.is_empty() {
+        output.stderr = match summary {
+            Some(summary) => format!("{summary}  hint: {FULL_COMPILE_REPORT}\n"),
+            None => render_diagnostics(&outcome.diagnostics),
+        };
+    }
     Ok(output)
 }
 
@@ -81,11 +95,174 @@ struct CompileOutcome {
     scope: serde_json::Value,
 }
 
+/// A published Std Bundle is a flat module tree without `marqdo.yaml`. The
+/// core CLI resolves imports against a Marqdo project root, so compiling the
+/// Bundle in place would reject every cross-directory import as an escape.
+///
+/// For a Bundle (`stdlib.json` present, no manifest) only the static Analysis
+/// runs against a private temporary mirror with a generated project manifest.
+/// Sources are copied byte-for-byte, never modified, and the projection still
+/// points at the original root. The mirror is deleted after Analysis.
+fn prepare_analysis_root(root: &Path) -> Result<Option<tempfile::TempDir>, KnowledgeError> {
+    if root.join("marqdo.yaml").is_file() || !root.join("stdlib.json").is_file() {
+        return Ok(None);
+    }
+    let bundle_bytes = std::fs::read(root.join("stdlib.json")).map_err(|error| {
+        KnowledgeError::environment(
+            code::IO,
+            format!("cannot read Bundle metadata `stdlib.json`: {error}"),
+        )
+    })?;
+    let bundle: serde_json::Value = serde_json::from_slice(&bundle_bytes).map_err(|error| {
+        KnowledgeError::environment(
+            code::ANALYSIS_INVALID,
+            format!("Bundle metadata `stdlib.json` is not valid JSON: {error}"),
+        )
+    })?;
+    let name = bundle
+        .get("name")
+        .and_then(|value| value.as_str())
+        .unwrap_or("marqdo-stdlib");
+    let version = bundle
+        .get("version")
+        .and_then(|value| value.as_str())
+        .unwrap_or("0.0.0");
+    if name.is_empty()
+        || version.is_empty()
+        || name.contains(['\n', '\r'])
+        || version.contains(['\n', '\r'])
+    {
+        return Err(KnowledgeError::environment(
+            code::ANALYSIS_INVALID,
+            "Bundle metadata must carry a non-empty name and version",
+        ));
+    }
+    let temp = tempfile::Builder::new()
+        .prefix("marqdo-knowledge-bundle-")
+        .tempdir()
+        .map_err(|error| {
+            KnowledgeError::environment(
+                code::IO,
+                format!("cannot create a private Bundle Analysis directory: {error}"),
+            )
+        })?;
+    copy_bundle_sources(root, temp.path())?;
+    std::fs::write(
+        temp.path().join("marqdo.yaml"),
+        format!("project:\n  name: {name}\n  version: {version}\ndependencies: {{}}\n"),
+    )
+    .map_err(|error| {
+        KnowledgeError::environment(
+            code::IO,
+            format!("cannot write the temporary Bundle manifest: {error}"),
+        )
+    })?;
+    Ok(Some(temp))
+}
+
+/// Copy only Marqdo sources into the temporary Analysis mirror, preserving
+/// relative paths and bytes. Symlinks are skipped; the Bundle producer never
+/// publishes them.
+fn copy_bundle_sources(source: &Path, destination: &Path) -> Result<(), KnowledgeError> {
+    let entries = std::fs::read_dir(source).map_err(|error| {
+        KnowledgeError::environment(
+            code::IO,
+            format!(
+                "cannot read Bundle directory `{}`: {error}",
+                source.display()
+            ),
+        )
+    })?;
+    for entry in entries {
+        let entry = entry.map_err(|error| {
+            KnowledgeError::environment(code::IO, format!("cannot read Bundle entry: {error}"))
+        })?;
+        let file_type = entry.file_type().map_err(|error| {
+            KnowledgeError::environment(code::IO, format!("cannot inspect Bundle entry: {error}"))
+        })?;
+        let name = entry.file_name();
+        if file_type.is_symlink() || name == ".git" || name == ".marqdo" {
+            continue;
+        }
+        let target = entry.path();
+        let child = destination.join(&name);
+        if file_type.is_dir() {
+            std::fs::create_dir_all(&child).map_err(|error| {
+                KnowledgeError::environment(
+                    code::IO,
+                    format!("cannot create Bundle Analysis directory: {error}"),
+                )
+            })?;
+            copy_bundle_sources(&target, &child)?;
+        } else if file_type.is_file() && name.to_string_lossy().ends_with(".mq.md") {
+            std::fs::copy(&target, &child).map_err(|error| {
+                KnowledgeError::environment(
+                    code::IO,
+                    format!("cannot copy Bundle source `{}`: {error}", target.display()),
+                )
+            })?;
+        }
+    }
+    Ok(())
+}
+
+/// Read one explicit exclude file. The file is input data, not a project
+/// configuration: the resolved patterns are copied into the recorded compile
+/// scope, so `check`/`query` keep verifying the same source set.
+fn read_exclude_file(path: &Path) -> Result<Vec<String>, KnowledgeError> {
+    const MAX_SCOPE_FILE: u64 = 1024 * 1024;
+    let metadata = std::fs::metadata(path).map_err(|error| {
+        KnowledgeError::usage(format!(
+            "cannot read --exclude-from `{}`: {error}",
+            path.display()
+        ))
+    })?;
+    if !metadata.is_file() {
+        return Err(KnowledgeError::usage(format!(
+            "--exclude-from `{}` is not a regular file",
+            path.display()
+        )));
+    }
+    if metadata.len() > MAX_SCOPE_FILE {
+        return Err(KnowledgeError::usage(format!(
+            "--exclude-from `{}` exceeds the 1 MiB scope-file budget",
+            path.display()
+        )));
+    }
+    let text = std::fs::read_to_string(path).map_err(|error| {
+        KnowledgeError::usage(format!(
+            "--exclude-from `{}` is not readable UTF-8: {error}",
+            path.display()
+        ))
+    })?;
+    let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
+    let mut patterns = Vec::new();
+    for (index, line) in text.lines().enumerate() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        if patterns.len() >= 256 {
+            return Err(KnowledgeError::usage(format!(
+                "--exclude-from `{}` exceeds the 256-pattern budget at line {}",
+                path.display(),
+                index + 1
+            )));
+        }
+        patterns.push(line.to_string());
+    }
+    Ok(patterns)
+}
+
 fn compile_inner(
     args: &CompileArgs,
     marqdo_bin: Option<&Path>,
 ) -> Result<CompileOutcome, KnowledgeError> {
-    let scope = discovery::resolve_scope(&args.root, &args.exclude)?;
+    let mut excludes = args.exclude.clone();
+    for path in &args.exclude_from {
+        excludes.extend(read_exclude_file(path)?);
+    }
+    let scope = discovery::resolve_scope(&args.root, &excludes)?;
     let scope_description = scope.describe();
     let mut snapshot = discovery::discover(&scope)?;
     let database_path = scope.database_path();
@@ -155,15 +332,20 @@ fn compile_inner(
     if !mq_entries.is_empty() {
         let reanalyze = matches!(reuse, ReusePlan::Full) || reuse.requires_analysis();
         if reanalyze {
+            let analysis_root = prepare_analysis_root(&scope.root)?;
+            let analysis_path = analysis_root
+                .as_ref()
+                .map(|temp| temp.path())
+                .unwrap_or(&scope.root);
             let batch = analysis::analyze_core(
-                &scope.root,
+                analysis_path,
                 &mq_entries,
                 core.as_ref().expect("core present"),
             );
             diagnostics.merge(batch.diagnostics.clone());
             producer_version = batch.producer_version.clone();
             if batch.diagnostics.has_errors() {
-                return Err(fatal_from_diagnostics(&diagnostics));
+                return Err(fatal_from_diagnostics(diagnostics));
             }
             let discovered: HashMap<&str, &crate::document::SourceFile> = snapshot
                 .files
@@ -230,7 +412,7 @@ fn compile_inner(
         }
     }
     if diagnostics.has_errors() {
-        return Err(fatal_from_diagnostics(&diagnostics));
+        return Err(fatal_from_diagnostics(diagnostics));
     }
     if let Some(core) = &core {
         if producer_version.is_empty() {
@@ -257,7 +439,7 @@ fn compile_inner(
     let graph = graph::build(facts, &sources, &snapshot.assets, &missing_paths, false);
     diagnostics.merge(graph.diagnostics.clone());
     if graph.diagnostics.has_errors() {
-        return Err(fatal_from_diagnostics(&diagnostics));
+        return Err(fatal_from_diagnostics(diagnostics));
     }
 
     // Semantic index preparation (explicit opt-in only). All vectors must be
@@ -388,7 +570,7 @@ fn compile_inner(
     let changed = snapshot.verify_unchanged();
     if changed.has_errors() {
         diagnostics.merge(changed);
-        return Err(fatal_from_diagnostics(&diagnostics));
+        return Err(fatal_from_diagnostics(diagnostics));
     }
 
     let snapshot_digest = snapshot.snapshot_digest();
@@ -628,7 +810,7 @@ pub fn check(args: &CheckArgs, marqdo_bin: Option<&Path>) -> Result<Output, Know
         &snapshot.snapshot_digest(),
         database_state == "current" || database_state == "absent",
         payload,
-        &diagnostics,
+        diagnostics.as_slice(),
     );
     let mut output =
         Output::ok(serde_json::to_string_pretty(&envelope).unwrap_or_else(|_| "{}".into()));
@@ -871,20 +1053,7 @@ fn plan_reuse(
     }
 }
 
-fn fatal_from_diagnostics(diagnostics: &DiagnosticSet) -> KnowledgeError {
-    let mut hints: Vec<String> = diagnostics
-        .iter()
-        .filter(|diagnostic| diagnostic.is_error())
-        .take(8)
-        .map(|diagnostic| diagnostic.to_string())
-        .collect();
-    if hints.is_empty() {
-        hints = diagnostics
-            .iter()
-            .take(8)
-            .map(|diagnostic| diagnostic.to_string())
-            .collect();
-    }
+fn fatal_from_diagnostics(diagnostics: DiagnosticSet) -> KnowledgeError {
     let mut error = KnowledgeError::input(
         code::COMPILATION_FAILED,
         format!(
@@ -892,7 +1061,7 @@ fn fatal_from_diagnostics(diagnostics: &DiagnosticSet) -> KnowledgeError {
             diagnostics.error_count()
         ),
     );
-    error.hints = hints;
+    error.diagnostics = Some(diagnostics);
     error
 }
 
@@ -992,7 +1161,7 @@ fn result_envelope(
     snapshot_digest: &str,
     current: bool,
     payload: serde_json::Value,
-    diagnostics: &DiagnosticSet,
+    diagnostics: &[Diagnostic],
 ) -> serde_json::Value {
     serde_json::json!({
         "schema": "marqdo.knowledge.result",
@@ -1004,7 +1173,7 @@ fn result_envelope(
         "channels": [],
         "truncated": false,
         "hits": [],
-        "diagnostics": diagnostics.as_slice(),
+        "diagnostics": diagnostics,
         "payload": payload,
     })
 }
@@ -1036,7 +1205,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn fatal_error_carries_bounded_hints() {
+    fn fatal_error_retains_full_diagnostics() {
         let mut diagnostics = DiagnosticSet::new();
         for index in 0..20 {
             diagnostics.push(
@@ -1044,9 +1213,10 @@ mod tests {
                     .with_path(format!("doc{index}.md")),
             );
         }
-        let error = fatal_from_diagnostics(&diagnostics);
+        let error = fatal_from_diagnostics(diagnostics);
         assert_eq!(error.exit_code, EXIT_INPUT);
-        assert!(error.hints.len() <= 8);
+        assert!(error.hints.is_empty());
+        assert_eq!(error.diagnostics.unwrap().len(), 20);
         assert!(error.message.contains("20 error(s)"));
     }
 

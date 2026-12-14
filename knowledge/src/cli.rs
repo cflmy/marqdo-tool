@@ -4,6 +4,7 @@
 //! Argument parsing owns usage errors; rendering owns stdout/stderr so that the
 //! compiler and query layers never print.
 
+use crate::diagnostic::FULL_COMPILE_REPORT;
 use crate::error::{KnowledgeError, EXIT_INPUT, EXIT_OK};
 use crate::model::NodeKind;
 use clap::{Args, Parser, Subcommand, ValueEnum};
@@ -19,7 +20,7 @@ use std::path::PathBuf;
     long_about = None,
     disable_help_subcommand = true,
     propagate_version = true,
-    after_help = "Examples:\n  marqdo knowledge compile . --json\n  marqdo knowledge query '如何判断量子态是否合法' --kind function\n  marqdo knowledge query '归一化检查' --format json --limit 5\n  marqdo knowledge query '<canonical-id>' --slice document\n  marqdo knowledge check . --okf --json\n  marqdo knowledge compile . --embedding-url http://127.0.0.1:8080/v1 --embedding-model MODEL --embedding-revision REV\n  marqdo knowledge query '消除向量模长影响' --semantic --embedding-url http://127.0.0.1:8080/v1 --embedding-model MODEL --embedding-revision REV"
+    after_help = "Examples:\n  marqdo knowledge compile . --json\n  marqdo knowledge compile . --exclude-from docs/knowledge.scope --summary\n  marqdo knowledge query '如何判断量子态是否合法' --kind function\n  marqdo knowledge query '归一化检查' --format json --limit 5\n  marqdo knowledge query '<canonical-id>' --slice document\n  marqdo knowledge check . --okf --json\n  marqdo knowledge compile . --embedding-url http://127.0.0.1:8080/v1 --embedding-model MODEL --embedding-revision REV\n  marqdo knowledge query '消除向量模长影响' --semantic --embedding-url http://127.0.0.1:8080/v1 --embedding-model MODEL --embedding-revision REV"
 )]
 pub struct Cli {
     /// Core Marqdo binary used for static Analysis (`check --emit`).
@@ -80,9 +81,22 @@ pub struct CompileArgs {
     #[arg(long, value_name = "GLOB")]
     pub exclude: Vec<String>,
 
+    /// Read additional root-relative exclude globs from a UTF-8 file.
+    ///
+    /// FILE is absolute or relative to the working directory. A UTF-8 BOM
+    /// at the start of the file is accepted.
+    /// One glob per line; blank lines and lines starting with `#` are ignored.
+    /// The resulting scope is recorded in the database exactly like `--exclude`.
+    #[arg(long, value_name = "FILE")]
+    pub exclude_from: Vec<PathBuf>,
+
     /// Explicit full rebuild. Required after a schema change; never implicit.
     #[arg(long)]
     pub rebuild: bool,
+
+    /// Group diagnostics by code and show at most three examples per code.
+    #[arg(long)]
+    pub summary: bool,
 
     /// Emit the machine result envelope on stdout.
     #[arg(long)]
@@ -147,8 +161,17 @@ pub struct QueryArgs {
     pub slice: Option<SliceKind>,
 
     /// Output format on stdout.
-    #[arg(long, value_name = "FORMAT", default_value = "markdown")]
+    #[arg(
+        long,
+        value_name = "FORMAT",
+        default_value = "markdown",
+        default_value_if("json", "true", "json")
+    )]
     pub format: OutputFormat,
+
+    /// Compatibility spelling for `--format json`.
+    #[arg(long)]
+    pub json: bool,
 
     /// Explicitly allow reading a stale snapshot instead of refusing it.
     #[arg(long)]
@@ -209,7 +232,6 @@ pub fn run() -> i32 {
             return error.exit_code();
         }
     };
-    let machine = cli.command.machine_output();
     match execute(&cli) {
         Ok(output) => {
             print!("{}", output.stdout);
@@ -217,10 +239,7 @@ pub fn run() -> i32 {
             output.exit_code
         }
         Err(error) => {
-            if machine {
-                print_json_error(&cli.command, &error);
-            }
-            eprintln!("marqdo-knowledge: {error}");
+            print_error(&cli.command, &error);
             error.exit_code
         }
     }
@@ -236,26 +255,48 @@ impl Command {
     }
 }
 
-fn print_json_error(command: &Command, error: &KnowledgeError) {
+fn print_error(command: &Command, error: &KnowledgeError) {
     let name = match command {
         Command::Compile(_) => "compile",
         Command::Check(_) => "check",
         Command::Query(_) => "query",
     };
-    let envelope = serde_json::json!({
-        "schema": "marqdo.knowledge.error",
-        "command": name,
-        "success": false,
-        "error": {
+    let summary = matches!(command, Command::Compile(args) if args.summary);
+    if command.machine_output() {
+        let mut details = serde_json::json!({
             "code": error.code,
             "message": error.message,
             "hints": error.hints,
             "exit_code": error.exit_code,
+        });
+        if let Some(diagnostics) = &error.diagnostics {
+            if summary {
+                details["diagnostic_summary"] = serde_json::json!(diagnostics.summary());
+                details["hints"] = serde_json::json!([FULL_COMPILE_REPORT]);
+            } else {
+                details["diagnostics"] = serde_json::json!(diagnostics);
+            }
         }
-    });
-    match serde_json::to_string_pretty(&envelope) {
-        Ok(text) => println!("{text}"),
-        Err(_) => println!("{{\"schema\":\"marqdo.knowledge.error\",\"success\":false}}"),
+        let envelope = serde_json::json!({
+            "schema": "marqdo.knowledge.error",
+            "command": name,
+            "success": false,
+            "error": details,
+        });
+        println!("{envelope:#}");
+        if matches!(command, Command::Compile(_)) {
+            eprintln!("marqdo-knowledge: {}: {}", error.code, error.message);
+            return;
+        }
+    }
+    eprintln!("marqdo-knowledge: {error}");
+    if let Some(diagnostics) = &error.diagnostics {
+        if summary {
+            eprint!("{}", diagnostics.summary());
+            eprintln!("  hint: {FULL_COMPILE_REPORT}");
+        } else {
+            eprint!("{}", crate::compiler::render_diagnostics(diagnostics));
+        }
     }
 }
 
@@ -286,6 +327,11 @@ fn execute(cli: &Cli) -> Result<Output, KnowledgeError> {
 }
 
 fn validate_query(args: &QueryArgs) -> Result<(), KnowledgeError> {
+    if args.json && args.format != OutputFormat::Json {
+        return Err(KnowledgeError::usage(
+            "--json requires JSON output; remove --format markdown or use --format json",
+        ));
+    }
     if args.limit == Some(0) || args.limit.is_some_and(|n| n > 100) {
         return Err(KnowledgeError::usage(
             "--limit must be between 1 and 100 (default 10)",

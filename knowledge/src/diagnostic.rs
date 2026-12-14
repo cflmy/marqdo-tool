@@ -6,6 +6,7 @@
 
 use crate::model::Span;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::fmt;
 
 /// Stable diagnostic codes. Adding a code is an interface change.
@@ -177,6 +178,44 @@ pub struct DiagnosticSet {
     items: Vec<Diagnostic>,
 }
 
+const EXAMPLES_PER_CODE: usize = 3;
+pub(crate) const FULL_COMPILE_REPORT: &str =
+    "rerun the same compile command without --summary and with --json for the full report";
+
+#[derive(Serialize)]
+struct DiagnosticGroup<'a> {
+    code: &'a str,
+    count: usize,
+    examples: Vec<&'a Diagnostic>,
+}
+
+#[derive(Serialize)]
+pub(crate) struct DiagnosticSummary<'a> {
+    errors: usize,
+    warnings: usize,
+    groups: Vec<DiagnosticGroup<'a>>,
+}
+
+impl DiagnosticSummary<'_> {
+    pub(crate) fn truncated(&self) -> bool {
+        self.groups
+            .iter()
+            .any(|group| group.count > group.examples.len())
+    }
+}
+
+impl fmt::Display for DiagnosticSummary<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        for group in &self.groups {
+            writeln!(f, "{} [{}]", group.count, group.code)?;
+            for diagnostic in &group.examples {
+                writeln!(f, "  {diagnostic}")?;
+            }
+        }
+        Ok(())
+    }
+}
+
 impl DiagnosticSet {
     pub fn new() -> Self {
         Self::default()
@@ -235,6 +274,32 @@ impl DiagnosticSet {
 
     pub fn as_slice(&self) -> &[Diagnostic] {
         &self.items
+    }
+
+    pub(crate) fn summary(&self) -> DiagnosticSummary<'_> {
+        let mut groups = BTreeMap::new();
+        // Put errors first within each group even if an earlier path carries
+        // a warning with the same code.
+        let errors = self.items.iter().filter(|d| d.is_error());
+        let warnings = self.items.iter().filter(|d| !d.is_error());
+        for diagnostic in errors.chain(warnings) {
+            let code = diagnostic.code.as_str();
+            let group = groups.entry(code).or_insert_with(|| DiagnosticGroup {
+                code,
+                count: 0,
+                examples: Vec::new(),
+            });
+            group.count += 1;
+            if group.examples.len() < EXAMPLES_PER_CODE {
+                group.examples.push(diagnostic);
+            }
+        }
+        let errors = self.error_count();
+        DiagnosticSummary {
+            errors,
+            warnings: self.len() - errors,
+            groups: groups.into_values().collect(),
+        }
     }
 
     /// Sort by path, span start, code, then message for stable output and

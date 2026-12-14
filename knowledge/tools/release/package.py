@@ -32,7 +32,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 TARGET = "x86_64-unknown-linux-gnu"
 CORE_BASELINE = (
-    "cflmy/marqdo-cli@97fc603da8cb0fa4bd62a161ba7e869331c89102 (3.1.1-beta.2)"
+    "cflmy/marqdo-cli@92d7829e23001acdae9e6896f95cdc9101db55f5 (3.1.1-beta.3)"
 )
 COPY_FILES = (
     "README.md",

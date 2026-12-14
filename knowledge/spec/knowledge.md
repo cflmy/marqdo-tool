@@ -12,7 +12,7 @@ there is never a second active contract.
 {
   "schema": "marqdo.cli-tool",
   "name": "marqdo-knowledge",
-  "version": "3.1.1-beta.2",
+  "version": "3.1.1-beta.4",
   "command": "knowledge",
   "entrypoint": "bin/marqdo-knowledge",
   "requires": {
@@ -36,19 +36,20 @@ supported for development and tests with an explicit `--marqdo-bin PATH`
 ## 2. Commands
 
 ```text
-marqdo knowledge compile [ROOT] [--exclude GLOB ...] [--rebuild] [--json]
+marqdo knowledge compile [ROOT] [--exclude GLOB ...] [--exclude-from FILE ...]
+    [--rebuild] [--summary] [--json]
     [--embedding-url URL --embedding-model MODEL --embedding-revision REV
      [--allow-remote-embedding]]
 marqdo knowledge check [ROOT] [--okf] [--json]
 marqdo knowledge query QUERY [--root ROOT] [--exact] [--kind KIND] [--limit N]
     [--depth N] [--relation KIND ...] [--reverse]
-    [--slice document|execution|hybrid] [--format markdown|json] [--snapshot]
+    [--slice document|execution|hybrid] [--format markdown|json] [--json] [--snapshot]
     [--semantic] [embedding options]
 ```
 
 | Command | Semantics |
 |---|---|
-| `compile` | Initialise or incrementally update `.marqdo/knowledge.sqlite`. Publishes only on success. `--rebuild` requests an explicit full replacement. |
+| `compile` | Initialise or incrementally update `.marqdo/knowledge.sqlite`. Publishes only on success. `--rebuild` requests an explicit full replacement. `--summary` groups the diagnostics collected by code. The resolved `--exclude-from` patterns are recorded in the same scope as `--exclude`. |
 | `check` | Static check without executing or writing the knowledge base. Validates Analysis input, diagnostics and, when a database exists, its structure and freshness. `--okf` additionally validates the supported OKF rules. |
 | `query` | Read-only, offline by default. `--exact` restricts to exact identity/unique-name resolution; `--snapshot` explicitly permits a stale snapshot; `--semantic` requires the embedding channel. |
 
@@ -77,6 +78,14 @@ scope that later checks and queries follow.
 
 * `--exact` and `--semantic` conflict. `--slice` requires a unique exact seed;
   a fuzzy query returns candidates and requires a canonical id instead.
+* `--exclude-from FILE` accepts an absolute path or one relative to the
+  process working directory. Each line is a glob relative to the selected
+  knowledge root, regardless of where FILE is stored. A UTF-8 BOM at the
+  start of the file, blank lines and lines starting with `#` are ignored.
+  The file is bounded to 1 MiB and the combined `--exclude`/`--exclude-from`
+  list to 256 patterns. Invalid patterns produce a usage error.
+* `query --json` is equivalent to `query --format json`. Using `--json`
+  with `--format markdown` produces a usage error.
 * `--limit` 1..=100 (default 10); `--depth` 0..=8 (default 1).
 * `--kind` filters final hits only, after candidate/graph expansion.
 * `--relation` accepts `contains`, `references`, `imports`, `calls`.
@@ -85,6 +94,25 @@ scope that later checks and queries follow.
   The API key comes from the environment variable
   `MARQDO_KNOWLEDGE_EMBEDDING_API_KEY`; it is never stored in the database, logs
   or output.
+
+### 2.3 Multiple project roots, scope files and Bundles
+
+`--exclude` and `--exclude-from` are explicit scope inputs. The resulting
+patterns are recorded in the build row; `check`/`query` verify against that
+recorded scope. Neither option is an auto-discovered project configuration.
+
+A selected root may contain several independent Marqdo project roots. For each
+entry, the tool maps project-relative module paths onto the selected root and
+namespaces identity strings that belong to that project with
+`#scope=<project-root-relative path>`. This keeps `root:default` (projects
+without a manifest) from colliding across directories. Documents stay keyed by
+root-relative path; calls and references are bound only within their own
+namespaced project.
+
+A directory containing `stdlib.json` and no `marqdo.yaml` is treated as a
+published Bundle: static Analysis runs against a private temporary mirror with a
+generated project manifest. Source files are copied byte-for-byte and are never
+modified; the manifest exists only in the temporary directory.
 
 ## 3. Machine output
 
@@ -196,8 +224,29 @@ predate them).
 }
 ```
 
-Machine mode never emits partial JSON on stdout. Diagnostics are also reported
-on stderr as human lines with stable `knowledge.*` codes.
+Machine mode emits its JSON envelope on stdout. For `compile --json`, stderr
+contains only the primary failure line when compilation fails. For
+`knowledge.compilation_failed`, `error.diagnostics` contains the diagnostics
+collected through the first blocking stage. Each item carries its own code,
+severity, path, span and any recovery hints. `error.hints` is reserved for
+guidance on the command failure itself.
+
+### 3.2.1 Compile diagnostic summary
+
+`compile --summary` shows the count for each code and up to three examples
+per group. Groups are ordered by code and errors take precedence over
+warnings when selecting examples. Rerun the same command without `--summary`
+and with `--json` for the full diagnostic report. Filtering the output has
+no effect on compilation, the exit code, or publication.
+
+With `--summary --json`, `payload.diagnostic_summary` on success and
+`error.diagnostic_summary` on `knowledge.compilation_failed` contain
+`errors`, `warnings` and `groups`. Each group has `code`, `count` and
+`examples`, which uses the same diagnostic objects as the full report.
+The success envelope contains an empty `diagnostics` array and sets
+`truncated` when any group has more items than examples. Usage, I/O and
+other failures that occur outside diagnostic collection keep their normal
+failure envelope.
 
 ## 3.3 Semantic mode
 
@@ -253,14 +302,21 @@ Marqdo program semantics come only from the core CLI:
 "$MARQDO_BIN" check ENTRY --emit ARTIFACT
 ```
 
-The artifact must identify itself as `marqdo.analysis` revision 3, producer
-`marqdo` with markdown profile `marqdo.md.v1`, and must pass closed-schema and
+The artifact must identify itself as `marqdo.analysis`, producer `marqdo` with
+markdown profile `marqdo.md.v1`, and must pass closed-schema and
 semantic validation (module/unit/anchor/function/reference/call invariants,
-source digests, UTF-8 spans, tree shape). Any other revision, missing field,
-unknown required kind, digest mismatch or invariant violation is rejected with
-`knowledge.analysis_invalid`/`knowledge.analysis_unsupported`; there is no
-fallback parsing. Plain `.md` files are parsed by this tool with the pinned
-CommonMark/GFM/footnote options and never gain executable semantics.
+source digests, UTF-8 spans, tree shape). A retired version member is rejected
+with `knowledge.analysis_unsupported` and instructions to regenerate the
+artifact with the current CLI. Invalid fields, unknown required kinds, digest
+mismatches and invalid spans are rejected with `knowledge.analysis_invalid`.
+Plain `.md` files use this tool's pinned CommonMark/GFM/footnote options.
+
+Manifest identities accept the Unicode spelling emitted by the CLI. The
+identity must match the entry module's package instance. A workspace snapshot
+must carry a SHA-256 identity. Parameter spans refer to the original UTF-8
+source bytes. Invalid spans distinguish reversed endpoints, out-of-range
+endpoints and endpoints inside a UTF-8 character, with guidance to regenerate
+Analysis using the current CLI.
 
 ## 5. Databases and freshness
 

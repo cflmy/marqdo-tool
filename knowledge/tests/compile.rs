@@ -23,7 +23,9 @@ fn compile_args(root: &Path) -> CompileArgs {
     CompileArgs {
         root: root.to_path_buf(),
         exclude: Vec::new(),
+        exclude_from: Vec::new(),
         rebuild: false,
+        summary: false,
         json: true,
         embedding: EmbeddingArgs::default(),
     }
@@ -71,6 +73,329 @@ fn plain_markdown_compiles_without_a_core_cli() {
     let store = ReadStore::open(&root.join(".marqdo/knowledge.sqlite")).unwrap();
     store.integrity_check(true).unwrap();
     assert_eq!(store.build_meta().unwrap().core_identity, "native-only");
+}
+
+#[test]
+fn exclude_from_file_is_recorded_and_applied() {
+    let root = project(&[
+        ("notes.md", "# 笔记\n\n普通知识。\n"),
+        ("history/log.md", "# 历史\n\n不应进入普通检索。\n"),
+    ]);
+    std::fs::write(root.join("scope.txt"), "# ordinary scope\nhistory/**\n\n").unwrap();
+    let mut args = compile_args(&root);
+    args.exclude_from = vec![root.join("scope.txt")];
+    let value = envelope(&compiler::compile(&args, None).unwrap());
+    assert_eq!(value["payload"]["documents"], 1);
+    assert_eq!(value["payload"]["scope"]["excludes"][0], "history/**");
+
+    let store = ReadStore::open(&root.join(".marqdo/knowledge.sqlite")).unwrap();
+    assert!(store.document_meta("notes.md").unwrap().is_some());
+    assert!(store.document_meta("history/log.md").unwrap().is_none());
+    let check = envelope(&compiler::check(&check_args(&root), None).unwrap());
+    assert_eq!(check["payload"]["database"], "current");
+}
+
+#[test]
+fn nested_scope_file_uses_root_relative_globs_with_or_without_bom() {
+    let root = project(&[
+        ("book/keep.md", "# Keep\n"),
+        ("book/history/drop.md", "# Drop\n"),
+        ("config/plain.scope", "history/**\n"),
+        ("config/bom.scope", "\u{feff}history/**\r\n"),
+    ]);
+    let run = |args: &[&str]| {
+        std::process::Command::new(env!("CARGO_BIN_EXE_marqdo-knowledge"))
+            .current_dir(&root)
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let absolute = root.join("config/bom.scope");
+    let mut digests = Vec::new();
+    for scope in ["config/plain.scope", absolute.to_str().unwrap()] {
+        let output = run(&["compile", "book", "--exclude-from", scope, "--json"]);
+        assert!(output.status.success(), "{:?}", output);
+        let value: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(value["payload"]["documents"], 1);
+        assert_eq!(
+            value["payload"]["scope"]["excludes"],
+            serde_json::json!(["history/**"])
+        );
+        digests.push(value["snapshot_digest"].clone());
+    }
+    assert_eq!(digests[0], digests[1]);
+    let check = run(&["check", "book", "--json"]);
+    assert!(check.status.success(), "{:?}", check);
+    let value: serde_json::Value = serde_json::from_slice(&check.stdout).unwrap();
+    assert_eq!(value["payload"]["database"], "current");
+}
+
+#[test]
+fn summary_bounds_examples_and_full_json_keeps_each_diagnostic_once() {
+    let root = tempfile::tempdir().unwrap();
+    let run = |args: &[&str]| {
+        std::process::Command::new(env!("CARGO_BIN_EXE_marqdo-knowledge"))
+            .current_dir(root.path())
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    for index in 0..4 {
+        std::fs::write(
+            root.path().join(format!("excluded-{index}.md")),
+            "# Excluded",
+        )
+        .unwrap();
+    }
+    std::fs::write(root.path().join("keep.md"), "# Keep").unwrap();
+    let compile_args = ["compile", ".", "--exclude", "excluded-*.md"];
+    let success = run(&[compile_args.as_slice(), &["--summary", "--json"]].concat());
+    assert_eq!(success.status.code(), Some(0));
+    assert!(success.stderr.is_empty());
+    let value: serde_json::Value = serde_json::from_slice(&success.stdout).unwrap();
+    assert_eq!(value["diagnostics"], serde_json::json!([]));
+    assert_eq!(value["truncated"], true);
+    assert_eq!(value["payload"]["diagnostic_summary"]["warnings"], 4);
+    let database = root.path().join(".marqdo/knowledge.sqlite");
+    let published = std::fs::read(&database).unwrap();
+
+    for index in 0..5 {
+        std::fs::write(root.path().join(format!("invalid-{index}.md")), [0xff]).unwrap();
+    }
+    let summary = run(&[compile_args.as_slice(), &["--summary", "--json"]].concat());
+    assert_eq!(summary.status.code(), Some(1));
+    let value: serde_json::Value = serde_json::from_slice(&summary.stdout).unwrap();
+    assert_eq!(value["schema"], "marqdo.knowledge.error");
+    assert_eq!(value["error"]["code"], "knowledge.compilation_failed");
+    assert_eq!(value["error"]["exit_code"], 1);
+    let groups = &value["error"]["diagnostic_summary"]["groups"];
+    assert_eq!(groups.as_array().unwrap().len(), 2);
+    assert_eq!(groups[0]["code"], "knowledge.excluded_path");
+    assert_eq!(groups[0]["count"], 4);
+    assert_eq!(groups[1]["code"], "knowledge.invalid_utf8");
+    assert_eq!(groups[1]["count"], 5);
+    assert_eq!(groups[1]["examples"].as_array().unwrap().len(), 3);
+    assert_eq!(groups[1]["examples"][0]["path"], "invalid-0.md");
+    assert!(value["error"]["hints"][0]
+        .as_str()
+        .unwrap()
+        .contains("without --summary and with --json"));
+    assert!(!String::from_utf8(summary.stderr)
+        .unwrap()
+        .contains("invalid-0.md"));
+
+    let human = run(&[compile_args.as_slice(), &["--summary"]].concat());
+    assert_eq!(human.status.code(), Some(1));
+    assert!(human.stdout.is_empty());
+    let stderr = String::from_utf8(human.stderr).unwrap();
+    assert!(stderr.contains("5 [knowledge.invalid_utf8]"));
+    assert_eq!(stderr.matches("error [knowledge.invalid_utf8]").count(), 3);
+    assert!(stderr.contains("without --summary and with --json"));
+
+    let full = run(&[compile_args.as_slice(), &["--json"]].concat());
+    assert_eq!(full.status.code(), Some(1));
+    let value: serde_json::Value = serde_json::from_slice(&full.stdout).unwrap();
+    let error = &value["error"];
+    assert_eq!(error["hints"], serde_json::json!([]));
+    assert_eq!(error["diagnostics"].as_array().unwrap().len(), 9);
+    assert!(!String::from_utf8(full.stderr)
+        .unwrap()
+        .contains("invalid-0.md"));
+    assert_eq!(std::fs::read(database).unwrap(), published);
+}
+
+#[test]
+fn query_json_flag_uses_the_existing_format_for_results_and_errors() {
+    let root = tempfile::tempdir().unwrap();
+    let run = |args: &[&str]| {
+        std::process::Command::new(env!("CARGO_BIN_EXE_marqdo-knowledge"))
+            .current_dir(root.path())
+            .args(args)
+            .output()
+            .unwrap()
+    };
+
+    let missing = run(&["query", "Sample", "--json"]);
+    let canonical = run(&["query", "Sample", "--format", "json"]);
+    assert_eq!(missing.status.code(), Some(2));
+    assert_eq!(missing.stdout, canonical.stdout);
+    assert_eq!(missing.stderr, canonical.stderr);
+
+    std::fs::write(root.path().join("sample.md"), "# Sample").unwrap();
+    assert!(run(&["compile"]).status.success());
+    let alias = run(&["query", "Sample", "--json"]);
+    let canonical = run(&["query", "Sample", "--format", "json"]);
+    assert_eq!(alias.status.code(), Some(0));
+    assert_eq!(alias.stdout, canonical.stdout);
+    assert_eq!(alias.stderr, canonical.stderr);
+
+    let conflicting = run(&["query", "Sample", "--json", "--format", "markdown"]);
+    assert_eq!(conflicting.status.code(), Some(2));
+    assert!(String::from_utf8(conflicting.stderr)
+        .unwrap()
+        .contains("remove --format markdown or use --format json"));
+}
+
+#[test]
+fn exclude_from_file_rejects_unsafe_patterns() {
+    let root = project(&[("notes.md", "# 笔记\n\n内容。\n")]);
+    std::fs::write(root.join("scope.txt"), "../escape/**\n").unwrap();
+    let mut args = compile_args(&root);
+    args.exclude_from = vec![root.join("scope.txt")];
+    assert!(compiler::compile(&args, None).is_err());
+}
+
+#[test]
+fn independent_project_roots_share_one_database_without_identity_collisions() {
+    let Some(bin) = core_bin() else {
+        eprintln!("skip: MARQDO_TEST_BIN is not set");
+        return;
+    };
+    let root = project(&[
+        (
+            "a/index.mq.md",
+            "# @exec a\n\n## 平方\n\n`params(x: Int)`\n\n**结果 = x * x**\n\n*return 结果*\n",
+        ),
+        (
+            "b/index.mq.md",
+            "# @exec b\n\n## 立方\n\n`params(x: Int)`\n\n**结果 = x * x * x**\n\n*return 结果*\n",
+        ),
+    ]);
+    let output = compiler::compile(&compile_args(&root), Some(&bin)).unwrap();
+    let value = envelope(&output);
+    assert_eq!(value["success"], true, "{}", output.stderr);
+    assert_eq!(value["payload"]["documents"], 2);
+
+    let store = ReadStore::open(&root.join(".marqdo/knowledge.sqlite")).unwrap();
+    let contexts = store.contexts().unwrap();
+    assert_eq!(contexts.len(), 2);
+    assert!(contexts
+        .iter()
+        .all(|context| context.root_id.contains("#scope=")));
+    for (path, scope) in [("a/index.mq.md", "#scope=a"), ("b/index.mq.md", "#scope=b")] {
+        let facts = store
+            .load_facts(path)
+            .unwrap()
+            .expect("analysed facts")
+            .facts;
+        assert!(
+            facts
+                .functions
+                .iter()
+                .all(|function| function.function_id.contains(scope)),
+            "functions in {path} must be namespaced by {scope}: {:?}",
+            facts
+                .functions
+                .iter()
+                .map(|function| &function.function_id)
+                .collect::<Vec<_>>()
+        );
+    }
+}
+
+#[test]
+fn unicode_manifest_identity_and_parameter_pass_the_real_cli_boundary() {
+    let Some(bin) = core_bin() else {
+        eprintln!("skip: MARQDO_TEST_BIN is not set");
+        return;
+    };
+    let root = project(&[
+        (
+            "marqdo.yaml",
+            "project:\n  name: 读数统计\n  version: 0.1.0\n  entry: index.mq.md\n",
+        ),
+        (
+            "index.mq.md",
+            "# @exec 统计\n\n## 读数汇总\n\n`params(读数)`\n\n`return 读数`\n",
+        ),
+    ]);
+    let compile = compiler::compile(&compile_args(&root), Some(&bin)).unwrap();
+    assert_eq!(envelope(&compile)["payload"]["documents"], 1);
+    let check = compiler::check(&check_args(&root), Some(&bin)).unwrap();
+    assert_eq!(check.exit_code, 0, "{}", check.stderr);
+    assert_eq!(envelope(&check)["payload"]["database"], "current");
+    let query = std::process::Command::new(env!("CARGO_BIN_EXE_marqdo-knowledge"))
+        .current_dir(&root)
+        .arg("--marqdo-bin")
+        .arg(bin)
+        .args(["query", "读数汇总", "--kind", "function", "--json"])
+        .output()
+        .unwrap();
+    assert!(query.status.success(), "{query:?}");
+    let value: serde_json::Value = serde_json::from_slice(&query.stdout).unwrap();
+    let callable = &value["hits"][0]["callable"];
+    assert!(callable["function_id"]
+        .as_str()
+        .unwrap()
+        .starts_with("root:读数统计@0.1.0::"));
+    assert_eq!(callable["signature"]["params"][0]["name"], "读数");
+}
+
+#[test]
+fn nested_project_file_references_are_mapped_onto_the_selected_root() {
+    let Some(bin) = core_bin() else {
+        eprintln!("skip: MARQDO_TEST_BIN is not set");
+        return;
+    };
+    let root = project(&[
+        (
+            "proj/marqdo.yaml",
+            "project:\n  name: nested\n  version: 0.1.0\ndependencies: {}\n",
+        ),
+        (
+            "proj/providers/custom.mq.md",
+            "# @exec custom\n\n## 运行\n\n`params() `\n\n*return 1*\n",
+        ),
+        (
+            "proj/docs/guide.mq.md",
+            "# 指引\n\n参见[providers/custom.mq.md](../providers/custom.mq.md)。\n",
+        ),
+    ]);
+    let output = compiler::compile(&compile_args(&root), Some(&bin)).unwrap();
+    let value = envelope(&output);
+    assert_eq!(value["success"], true, "{}", output.stderr);
+    let check = compiler::check(&check_args(&root), Some(&bin)).unwrap();
+    let check_value = envelope(&check);
+    assert_eq!(check_value["payload"]["database"], "current");
+    assert_eq!(check.exit_code, 0, "{}", check.stderr);
+}
+
+#[test]
+fn published_bundle_without_manifest_uses_a_private_analysis_root() {
+    let Some(bin) = core_bin() else {
+        eprintln!("skip: MARQDO_TEST_BIN is not set");
+        return;
+    };
+    let root = project(&[
+        (
+            "stdlib.json",
+            "{\"name\":\"marqdo-stdlib\",\"version\":\"0.0.0\"}",
+        ),
+        (
+            "a.mq.md",
+            "# @exec a\n\n## 平方\n\n`params(x: Int)`\n\n**结果 = x * x**\n\n*return 结果*\n",
+        ),
+        (
+            "sub/b.mq.md",
+            "---\nimport:\n  a: \"../a.mq.md\"\n---\n\n# @exec b\n\n## 双倍平方\n\n`params(x: Int)`\n\n**结果 = a.平方(x=x) * 2**\n\n*return 结果*\n",
+        ),
+    ]);
+    let output = compiler::compile(&compile_args(&root), Some(&bin)).unwrap();
+    let value = envelope(&output);
+    assert_eq!(value["success"], true, "{}", output.stderr);
+    assert_eq!(value["payload"]["documents"], 2);
+    // The temporary manifest is never written into the source tree.
+    assert!(!root.join("marqdo.yaml").exists());
+    let store = ReadStore::open(&root.join(".marqdo/knowledge.sqlite")).unwrap();
+    let facts = store
+        .load_facts("sub/b.mq.md")
+        .unwrap()
+        .expect("analysed facts")
+        .facts;
+    assert!(facts
+        .functions
+        .iter()
+        .any(|function| function.local_name == "双倍平方"));
 }
 
 #[test]

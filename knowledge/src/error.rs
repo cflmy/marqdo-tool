@@ -10,7 +10,7 @@
 //! Errors never carry source text, secrets or machine absolute paths in their
 //! public message.
 
-use crate::diagnostic::code;
+use crate::diagnostic::{code, DiagnosticSet};
 use std::fmt;
 
 pub const EXIT_OK: i32 = 0;
@@ -23,6 +23,8 @@ pub struct KnowledgeError {
     pub code: &'static str,
     pub message: String,
     pub hints: Vec<String>,
+    /// Diagnostics collected before a compilation failed.
+    pub diagnostics: Option<DiagnosticSet>,
     /// `1` for invalid knowledge/input, `2` for usage/protocol/environment.
     pub exit_code: i32,
 }
@@ -33,6 +35,7 @@ impl KnowledgeError {
             code: code::USAGE,
             message: message.into(),
             hints: Vec::new(),
+            diagnostics: None,
             exit_code: EXIT_USAGE,
         }
     }
@@ -42,6 +45,7 @@ impl KnowledgeError {
             code,
             message: message.into(),
             hints: Vec::new(),
+            diagnostics: None,
             exit_code: EXIT_INPUT,
         }
     }
@@ -51,6 +55,7 @@ impl KnowledgeError {
             code,
             message: message.into(),
             hints: Vec::new(),
+            diagnostics: None,
             exit_code: EXIT_USAGE,
         }
     }
@@ -60,6 +65,7 @@ impl KnowledgeError {
             code: code::INTERNAL,
             message: message.into(),
             hints: Vec::new(),
+            diagnostics: None,
             exit_code: EXIT_USAGE,
         }
     }
@@ -69,6 +75,7 @@ impl KnowledgeError {
             code: code::NOT_IMPLEMENTED,
             message: format!("{what} is not implemented in this build"),
             hints: vec!["see docs/STATUS.md for the current capability matrix".to_string()],
+            diagnostics: None,
             exit_code: EXIT_USAGE,
         }
     }

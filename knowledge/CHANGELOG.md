@@ -1,3 +1,35 @@
+## 3.1.1-beta.4 (candidate)
+
+- Restore `query --json` as a compatibility spelling for `--format json`.
+  Both forms return the same JSON on success and failure.
+- Add `compile --summary` with counts by diagnostic code and up to three
+  examples per code. For a full JSON compile report, use `--json` without
+  `--summary`. Failed compilation puts detailed diagnostics in
+  `error.diagnostics`; `error.hints` carries command-level guidance.
+- Accept a UTF-8 BOM in `--exclude-from` files. Patterns are relative to the
+  selected knowledge root for both absolute and relative scope file paths.
+- Accept Unicode manifest identities emitted by the CLI and validate them
+  against the entry module's package instance. Report the specific range
+  defect when rejecting a parameter span and point to regenerating Analysis
+  with the current CLI.
+
+## 3.1.1-beta.3 (2026-12-11)
+
+- Compile multiple independent Marqdo project roots into one database: each
+  project's module/function/callable identities are namespaced with
+  `#scope=<project-root-relative path>`, so `root:default` and other shared
+  identities cannot collide or bind across projects. Documents remain keyed by
+  root-relative path.
+- Map Analysis file-reference candidate paths through the same project-root
+  mapping, so links inside a nested project resolve against the selected root.
+- Add `--exclude-from FILE` for explicit, reviewed exclude lists. The resolved
+  globs are recorded in the compile scope exactly like repeated `--exclude`, so
+  `check` and `query` keep verifying the same source set.
+- Compile a published Std Bundle without a user-written manifest: a root with
+  `stdlib.json` and no `marqdo.yaml` is analysed through a private temporary
+  project root (byte-identical sources; the temporary manifest is never written
+  into the Bundle).
+
 ## 3.1.1-beta.2
 
 - Accept schema-valid `None` literals: `literal` validation now requires

@@ -156,7 +156,9 @@ fn compile_with(
     let args = CompileArgs {
         root: root.to_path_buf(),
         exclude: Vec::new(),
+        exclude_from: Vec::new(),
         rebuild: false,
+        summary: false,
         json: true,
         embedding,
     };
@@ -175,6 +177,7 @@ fn query_args(root: &Path, query: &str, semantic: bool, embedding: EmbeddingArgs
         reverse: false,
         slice: None,
         format: OutputFormat::Json,
+        json: false,
         snapshot: false,
         semantic,
         embedding,

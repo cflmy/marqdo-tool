@@ -47,6 +47,10 @@ impl Span {
         }
         let start = usize::try_from(self.start).ok()?;
         let end = usize::try_from(self.end).ok()?;
+        let is_boundary = |offset| source.get(offset).is_none_or(|byte| byte & 0xc0 != 0x80);
+        if !is_boundary(start) || !is_boundary(end) {
+            return None;
+        }
         std::str::from_utf8(&source[start..end]).ok()
     }
 
@@ -449,6 +453,8 @@ mod tests {
         assert_eq!(Span::new(0, 1).slice(source), Some("a"));
         assert_eq!(Span::new(1, 4).slice(source), Some("中"));
         assert_eq!(Span::new(0, 2).slice(source), None); // splits a CJK char
+        assert_eq!(Span::new(2, 2).slice(source), None);
+        assert_eq!(Span::new(4, 4).slice(source), Some(""));
         assert_eq!(Span::new(0, 9).slice(source), None);
         assert_eq!(Span::new(5, 4).slice(source), None);
     }

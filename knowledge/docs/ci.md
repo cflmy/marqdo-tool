@@ -1,15 +1,14 @@
 # CI/CD for marqdo-knowledge
 
-Ordinary Woodpecker checks use the existing shared image and its released CLI.
-Pull requests, default-branch pushes and manual runs share one workflow. Rust
-source, manifest and CI changes also check the minimum supported Rust. Release
-tags check the pinned historical core and produce the package evidence.
+GitHub Actions is the only authoritative build, test, release and artifact
+platform. Woodpecker and the internal Gitea CI are retired for this line; they
+must not be used as release gates. Internal Gitea remains the source and merge
+authority.
 
 Configurations:
 
-- `.woodpecker/ci.yml` runs ordinary component checks. `.woodpecker/main.yml`
-  runs release-tag compatibility checks, packaging and cold installation.
-- `.github/workflows/ci.yml` — GitHub Actions mirror (push, pull_request, tag).
+- `.github/workflows/ci.yml` — component checks on push, pull request and
+  manual dispatch; a tag run builds the deterministic Linux archive.
 - `scripts/ci.sh` — the same lanes locally (`test`, `minimum`, `core`,
   `release`, `all`).
 - `tools/release/package.py` — deterministic archive, `SOURCE_SHA`,
@@ -23,28 +22,14 @@ Configurations:
 
 ## Pinned core boundary
 
-Ordinary CI uses the official `3.0.0-rc.5` CLI from the shared image. The tag
-compatibility step also builds the existing `3.0.0-rc.4` core pin
-`4bbefc92449ee480c8a2c89b0308feb4cda8d0e7` and runs the real-Analysis tests.
-Changing the historical pin requires rerunning the tamper fixtures and
-recording the new Analysis fixture evidence.
+The current candidate is verified against CLI `3.1.1-beta.3`, public source
+`92d7829e23001acdae9e6896f95cdc9101db55f5`. The local core lane uses an
+explicit `MARQDO_BIN`; it does not scan `PATH` for a guessed binary. The
+committed Analysis fixtures under `tests/fixtures/analysis/` remain the offline
+contract evidence; regenerating them requires recording the producing CLI
+identity.
 
-For a verified upstream task, run the consumer gate from the clean Knowledge
-candidate using the tag, source SHA and Linux archive digest from the task.
-
-```sh
-python3 tools/ci/verify-upstream.py --tag "$cli_tag" \
-  --source-sha "$cli_source_sha" --archive-sha256 "$cli_archive_sha256"
-```
-
-Pass `--archive` to reuse locally staged bytes. The gate checks the Gitea tag,
-artifact digest and installed Bundle before running the existing `core` lane.
-Its output records the actual consumer commit and CLI identities for review.
-
-The `upstream` Woodpecker workflow accepts `MARQDO_UPSTREAM_ISSUE` as the
-Knowledge issue number and uses the protected root baseline, recorded input
-digests and authorized forge account to resolve the candidate. This workflow
-needs read access to public issues and release assets.
+The minimum supported Rust is 1.89 (`rust-version` in `Cargo.toml`).
 
 ## Gates executed by CI
 
@@ -54,31 +39,28 @@ needs read access to public issues and release assets.
 | formatting | `cargo fmt --all -- --check` |
 | lints | `cargo clippy --workspace --all-targets --locked -- -D warnings` |
 | unit + integration tests | `cargo test --workspace --locked` |
-| real core CLI boundary | `MARQDO_TEST_BIN=<pinned core> cargo test --workspace --locked` |
+| real core CLI boundary | `MARQDO_TEST_BIN=<real core> cargo test --workspace --locked` |
 | minimum Rust | `cargo +1.89 check --locked --workspace --all-targets` |
 | release build | `cargo build --release --locked` |
-| deterministic package + cold install | `python3 tools/release/package.py ... && python3 tools/release/smoke.py --archive ...` |
+| deterministic package + cold install | `tools/release/package.py ... && tools/release/smoke.py --archive ...` |
 
-## Reviewed forge publication
+A green local run is evidence for the executed gates only. It is not a
+substitute for the public GitHub Actions run for the exact release commit.
 
-The tag lane prepares assets without credentials. From the clean reviewed tag,
-select the successful default-branch `ci` pipeline for that exact commit. Keep
-the archive, its checksum, `RELEASE_INFO.json`, `FILES.sha256`, and
-`smoke-evidence.json` together. The smoke test verifies and records the released
-CLI identity used for the cold installation.
+## Platform scope and publication
 
-```sh
-python3 tools/release/publish-gitea.py --prepare \
-  --tag "$release_tag" --pipeline "$component_pipeline" --archive "$archive"
-```
-
-The maintainer verifies Gitea tag protection as part of release approval. The
-approved publisher runs the same command with `--body-file` in place of
-`--prepare` and a `GITEA_TOKEN` from the dedicated publisher account. The tool
-checks the protected default branch and exact tag, resumes matching drafts,
-verifies the bytes on the forge and publishes only a complete inventory. A
-matching public release is idempotent. A changed asset blocks the operation and
-needs a new release decision.
+- The local/tagged `ci.yml` archive is Linux x86_64. Windows x86_64 and macOS
+  arm64 artifacts require the public platform matrix and are **NOT RUN** until
+  that matrix succeeds for the exact candidate.
+- Public release publication is performed by the governed Tool release workflow
+  in `cflmy/marqdo-tool` with `component=knowledge` and `publish=true`. The tag
+  is `<component>-v<version>` at the frozen public commit; assets are read back
+  anonymously after publication.
+- Gitee mirrors the same tag and bytes through the root `mirror.yml`; object
+  storage and the root/website index are separate synchronization facts.
+- Do not create a local tag or GitHub Release as a substitute. Without a real
+  public workflow run and anonymous read-back, the candidate remains
+  `UNVERIFIED`.
 
 ## Not gated by CI (explicit non-claims)
 
@@ -86,7 +68,8 @@ needs a new release decision.
   weights, not available to this repository's CI.
 - Retrieval/performance benchmarks (§16) — need a frozen multi-domain dataset
   and reference hardware.
-- Windows/macOS native builds — the beta platform claim is Linux x86_64 only.
+- Windows/macOS native builds in this local environment — the local candidate is
+  Linux x86_64 only.
 - Upstream batch `--documents` Analysis interface (U01) — the pinned core
   exposes per-entry `check --emit`; this beta invokes it per entry.
 - Incremental write-volume benchmark.
@@ -108,6 +91,5 @@ MARQDO_BIN=/path/to/marqdo scripts/ci.sh release
 ```
 
 The release archive records `SOURCE_SHA`, `RELEASE_INFO.json` (version,
-channel, target, API/Analysis/schema revisions, core baseline, rustc/cargo) and
-the archive SHA-256. Checksums are integrity evidence, not publisher
-authentication.
+channel, target, contract identities, core baseline, rustc/cargo) and the
+archive SHA-256. Checksums are integrity evidence, not publisher authentication.

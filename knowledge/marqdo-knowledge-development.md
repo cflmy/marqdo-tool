@@ -41,14 +41,14 @@ marqdo knowledge check .
 |---|---|---|
 | Markdown | `marqdo.md.v1`；Comrak `=1.0.0`，固定选项 | 复用上游文档事实，不复制 Marqdo 语言 parser |
 | 语言映射 | `@exec` / `@knowledge`，载荷内关键字控制流 | 只消费 Analysis 的执行语义 |
-| 静态分析 | `marqdo.analysis`, `schema_version: 3`（所有项目固定） | 唯一计算语义输入；验证 schema、字段及来源 |
-| 运行观测 | `marqdo.observation`, revision 1 | 本项目不消费、不生成；不要求 observation |
-| CLI Tool | `marqdo.cli-tool`, revision 1，`requires.api_revision: 1` | 安装独立可执行程序，声明精确 analysis: 3 |
+| 静态分析 | `marqdo.analysis` | 唯一计算语义输入；验证 schema、字段及来源 |
+| 运行观测 | `marqdo.observation` | 本项目不消费、不生成；不要求 observation |
+| CLI Tool | `marqdo.cli-tool` | 安装独立可执行程序，在 `requires.protocols` 声明所消费的 Analysis 能力 |
 | Plugin / Provider / Foreign | 各自独立授权与契约 | 非本工具运行路径；不得绕开运行时或复用其权限 |
 | 包与扩展选择 | 当前 lock v4 | 由 CLI 负责解析，Knowledge 不实现包解析器 |
 | Heading Annotations | 提案，未实现 | 不依赖，不引入 `@fact` 等替代关键字 |
 
-旧 Trace、Analysis v2/v3 内容选择、版本数组和交集协商已退出当前架构。禁止 `--legacy`、历史数据库 reader、协议试探式调用、旧字段回退、旧新双 writer。正常协议变更必须同时修改生产者、规范、schema、真实消费者、夹具和 CI；删除被替代的活跃路径。SQLite schema 不兼容时给出显式重建指令，不自动迁移。产品版本和 schema 修订号是不同概念，不为数字整齐而递增协议编号。
+现行公共协议使用稳定身份和命名能力，见 [CLI 协议演进规范](https://github.com/cflmy/marqdo-cli/blob/master/spec/protocol-evolution.md)。遇到带历史版本成员的 Analysis 时拒绝并提示用当前 CLI 重新生成。SQLite schema 不兼容时给出显式重建指令。
 
 上游参考：[analysis.md](https://github.com/cflmy/marqdo-cli/blob/e6066e6ba91981b7d2bc55191b7eb54387ee34d3/spec/analysis.md)、[cli-tool.md](https://github.com/cflmy/marqdo-cli/blob/e6066e6ba91981b7d2bc55191b7eb54387ee34d3/spec/cli-tool.md)、[observation.md](https://github.com/cflmy/marqdo-cli/blob/e6066e6ba91981b7d2bc55191b7eb54387ee34d3/spec/observation.md)、[协议收敛策略](https://github.com/cflmy/marqdo-cli/blob/e6066e6ba91981b7d2bc55191b7eb54387ee34d3/docs/architecture/PROTOCOL_CONVERGENCE_POLICY.md)。
 
@@ -73,21 +73,7 @@ U01–U06 是集成工作，不允许因这些问题把核心语言实现复制�
 
 ### 1.4 安装与进程契约
 
-构建产物示例（Unix；Windows 使用实际 `.exe` entrypoint）：
-
-```json
-{
-  "schema": "marqdo.cli-tool",
-  "schema_version": 1,
-  "name": "marqdo-knowledge",
-  "version": "0.1.0",
-  "command": "knowledge",
-  "entrypoint": "bin/marqdo-knowledge",
-  "requires": {"api_revision": 1, "analysis": 3}
-}
-```
-
-`tool.json` 是上游规定的工具发布清单，不是用户知识库的配置文件。按当前契约安装：`marqdo tool install PATH`、`marqdo tool list`、`marqdo tool remove knowledge`。工具启动读取 `MARQDO_BIN` 与 `MARQDO_API_REVISION`；后者不匹配或缺失时提示通过 Marqdo 启动（开发测试可显式传入固定 CLI 路径，不添加 PATH 自动探测或旧变量）。以 argv 直接调用 CLI，不拼 shell 字符串。只调用当前规范的静态命令，`--help` 不启动核心。对 Analysis schema 3 之外输入拒绝，不做多版本解析。每次调用使用独占临时目录/输出路径、检查退出码、校验新鲜制品及输入快照，超时终止子进程，清除临时数据。
+[命令合同 §1](spec/knowledge.md#1-tool-identity)和[发行清单](packaging/tool.json)记录当前工具身份与依赖。用户通过 `marqdo tool install PATH` 安装，用 `marqdo tool list` 检查，或通过 `marqdo tool remove knowledge` 卸载。工具使用启动时提供的 `MARQDO_BIN` 或开发测试传入的 `--marqdo-bin` 调用当前静态命令。每次调用以 argv 传参，使用独占临时目录和输出路径，检查退出码、校验新鲜制品与输入快照，超时终止子进程并清理临时数据。
 
 Tool 运行于当前用户 OS 权限，不受 `.mq.md` 沙箱自动约束。不得声明不存在的沙箱保护。Knowledge 无运行、插件 dlopen、foreign 启动、自动联网安装、自动读取秘密等路径；唯一允许的远程网络为用户明确开启的语义检索 provider，见 §8。
 
@@ -363,11 +349,12 @@ marqdo knowledge query '消除向量模长影响' --semantic --embedding-url htt
 只保留三个业务子命令，不增设 init/search/graph/impact/import/export/serve/learn/prove；具体功能通过现有命令参数组合。命令行示例为本项目开发目标，不是现有 marqdo-cli 内置命令。
 
 ```text
-marqdo knowledge compile [ROOT] [--exclude GLOB ...] [--rebuild] [--json] [embedding options]
+marqdo knowledge compile [ROOT] [--exclude GLOB ...] [--exclude-from FILE ...]
+    [--rebuild] [--summary] [--json] [embedding options]
 marqdo knowledge check [ROOT] [--okf] [--json]
 marqdo knowledge query QUERY [--root ROOT] [--exact] [--kind KIND] [--limit N]
     [--depth N] [--relation KIND ...] [--reverse] [--slice document|execution|hybrid]
-    [--format markdown|json] [--snapshot] [--semantic] [embedding options]
+    [--format markdown|json] [--json] [--snapshot] [--semantic] [embedding options]
 ```
 
 | 命令 | 确切语义 |
@@ -375,6 +362,8 @@ marqdo knowledge query QUERY [--root ROOT] [--exact] [--kind KIND] [--limit N]
 | compile | 初始化或默认增量更新；`--rebuild` 显式全量替换；仅成功才发布新快照 |
 | check | 不执行程序、不创建或修改知识库；读取源码静态检查，已有库则校验其结构/当前性/索引；`--okf` 另检查 OKF bundle 规则 |
 | query | 默认离线混合检索，`--exact` 仅精确身份/唯一名称解析，`--snapshot` 仅显式允许旧快照，其他操作读库不改库 |
+
+排除文件路径相对工作目录或使用绝对路径，文件内 glob 相对知识根，文件开头可含 UTF-8 BOM。`compile --summary` 按诊断 code 计数并显示每组最多三个样例。保持同一组编译参数，去掉 `--summary` 并使用 `--json` 可得到完整诊断。`query --json` 与 `--format json` 结果等价。字段与失败路径见[命令合同](spec/knowledge.md#32-error)。
 
 缺少数据库时 `query` 退出并建议 compile；不隐式编译、不自动建立新数据库。`check` 没有数据库时仍可检查源码；返回 `database: absent` 不当作损坏。`compile` root 与 `query --root` 必须选同一编译范围；数据库位置固定 `.marqdo/knowledge.sqlite`，不递归寻找父目录数据库以免跨库泄漏。最初不增加任意 database path 和多库 federation。
 
@@ -385,7 +374,6 @@ marqdo knowledge query QUERY [--root ROOT] [--exact] [--kind KIND] [--limit N]
 ```json
 {
   "schema": "marqdo.knowledge.result",
-  "schema_version": 1,
   "command": "query",
   "success": true,
   "snapshot_digest": "sha256:...",

@@ -1,6 +1,6 @@
 //! Adapter for the core CLI's current public Analysis contract.
 //!
-//! `marqdo check ENTRY --emit PATH` emits `marqdo.analysis` revision 3. This
+//! `marqdo check ENTRY --emit PATH` emits the current `marqdo.analysis`. This
 //! module owns the only reader of that artefact. It performs closed-shape and
 //! semantic validation (development specification U06) and converts accepted
 //! modules into the tool's `DocumentFacts`. Nothing here re-parses Marqdo
@@ -25,6 +25,10 @@ pub const MARKDOWN_PROFILE: &str = "marqdo.md.v1";
 const MAX_EXPRESSION_DEPTH: usize = 256;
 const MAX_MODULES: usize = 100_000;
 const MAX_AST_NODES: usize = 2_000_000;
+/// Recovery path shared by identity and span defects. Analysis is produced by
+/// the core CLI; a consumer must never try to repair these fields in place.
+const ANALYSIS_REGENERATE_HINT: &str =
+    "regenerate Analysis with the current Marqdo CLI and rerun the compile";
 
 // ---------------------------------------------------------------------------
 // Contract types (closed; every object rejects unknown fields)
@@ -477,13 +481,22 @@ pub fn analyze_core(root: &std::path::Path, entries: &[String], core: &CoreCli) 
             Ok(artifact) => artifact,
             Err(problems) => {
                 failed_entries.push(entry.clone());
-                diagnostics.merge(problems);
+                diagnostics.extend(problems.into_iter().map(|mut diagnostic| {
+                    if diagnostic.path.is_none() {
+                        diagnostic.path = Some(entry.clone());
+                    }
+                    diagnostic
+                }));
                 continue;
             }
         };
         if producer_version.is_empty() {
             producer_version = artifact.producer.version.clone();
         }
+        let mapping = project_path_mapping(&artifact, entry);
+        let scope_key = mapping_scope_key(&mapping);
+        let mut artifact = artifact;
+        namespace_artifact(&mut artifact, &scope_key);
         let context = ProjectContext::from_artifact(&artifact, &analysis_digest);
         // Artifact level warnings are preserved for the compile report.
         for diagnostic in &artifact.diagnostics {
@@ -502,13 +515,11 @@ pub fn analyze_core(root: &std::path::Path, entries: &[String], core: &CoreCli) 
         // example an explicitly selected `history/` range), so project-relative
         // paths are mapped onto the selected root here; modules outside the
         // selected root stay unindexed instead of being re-bound.
-        let project_prefix = project_path_prefix(&artifact, entry);
         for module in &artifact.modules {
-            let Some(module_path) = module_path_under_root(&module.relative_path, &project_prefix)
-            else {
+            let Some(module_path) = module_path_under_root(&module.relative_path, &mapping) else {
                 continue;
             };
-            match module_to_facts(&artifact, module, &context, &module_path) {
+            match module_to_facts(&artifact, module, &context, &module_path, &mapping) {
                 Ok(facts) => merge_module(
                     &mut modules,
                     &mut diagnostics,
@@ -734,11 +745,25 @@ fn validate_semantics(artifact: &Artifact) -> Vec<Diagnostic> {
 
 fn validate_project(artifact: &Artifact, issues: &mut Vec<Diagnostic>) {
     let project = &artifact.project;
-    if !valid_root_id(&project.root_id) {
-        issues.push(error(format!(
-            "project.root_id `{}` is not a manifest identity or content snapshot",
-            project.root_id
-        )));
+    let expected_identity = match project.identity_kind {
+        IdentityKind::Manifest if !valid_manifest_root_id(&project.root_id) => {
+            Some("`identity_kind: manifest` requires `root:<project.name>@<project.version>`")
+        }
+        IdentityKind::WorkspaceSnapshot if !crate::model::is_sha256_prefixed(&project.root_id) => {
+            Some("`identity_kind: workspace_snapshot` requires a `sha256:` content snapshot")
+        }
+        _ => None,
+    };
+    if let Some(expected) = expected_identity {
+        issues.push(root_identity_error(expected));
+    } else if project.identity_kind == IdentityKind::Manifest
+        && artifact.modules.iter().any(|module| {
+            module.id == project.entry_module_id && module.package_instance_id != project.root_id
+        })
+    {
+        issues.push(root_identity_error(
+            "the manifest identity differs from the entry module's package instance",
+        ));
     }
     for (name, digest) in [
         ("lock_digest", &project.lock_digest),
@@ -781,18 +806,21 @@ fn validate_project(artifact: &Artifact, issues: &mut Vec<Diagnostic>) {
     }
 }
 
-fn valid_root_id(root_id: &str) -> bool {
-    if root_id.starts_with("sha256:") {
-        return crate::model::is_sha256_prefixed(root_id);
-    }
+fn root_identity_error(reason: &str) -> Diagnostic {
+    error(format!("invalid project.root_id: {reason}")).with_hint(ANALYSIS_REGENERATE_HINT)
+}
+
+fn valid_manifest_root_id(root_id: &str) -> bool {
     let Some(rest) = root_id.strip_prefix("root:") else {
         return false;
     };
-    !rest.is_empty()
-        && rest
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '@' | '+' | '/' | '-'))
-        && rest.contains('@')
+    // The CLI emits `root:<project.name>@<project.version>` verbatim: it
+    // preserves Unicode spelling, does not require ASCII or SemVer, and allows
+    // an '@' inside either manifest part. Only the empty parts that
+    // `Manifest::validate` rejects are invalid here.
+    rest.match_indices('@').any(|(separator, _)| {
+        !rest[..separator].trim().is_empty() && !rest[separator + 1..].trim().is_empty()
+    })
 }
 
 fn validate_module(artifact: &Artifact, module: &Module, issues: &mut Vec<Diagnostic>) {
@@ -1156,7 +1184,25 @@ fn validate_functions(
         }
         let mut params = HashSet::new();
         for param in &function.signature.params {
-            check_span(param.span, source, path, "parameter", issues);
+            if !param.span.on_utf8_boundaries(source) {
+                let reason = if param.span.start > param.span.end {
+                    "has its end before its start".to_string()
+                } else if param.span.end > source.len() as u64 {
+                    format!("is outside the {}-byte module source", source.len())
+                } else {
+                    let offending = if !module.source.is_char_boundary(param.span.start as usize) {
+                        param.span.start
+                    } else {
+                        param.span.end
+                    };
+                    format!("splits a UTF-8 character at byte {offending}")
+                };
+                issues.push(
+                    error(format!("parameter span {} {reason}", param.span))
+                        .with_path(path)
+                        .with_hint(ANALYSIS_REGENERATE_HINT),
+                );
+            }
             if !params.insert(param.name.as_str()) {
                 issues.push(
                     error(format!(
@@ -1816,41 +1862,152 @@ fn validate_callee(value: &serde_json::Value, source: &[u8], depth: usize) -> Re
 // Conversion into DocumentFacts
 // ---------------------------------------------------------------------------
 
-/// Project-root-relative prefix that maps the core CLI's module paths onto the
-/// selected knowledge root.
+/// How an Analysis artifact's project-relative paths map onto the selected
+/// knowledge root.
 ///
-/// An empty string means the selected root is the project root. A non-empty
-/// value means the selected root is an explicitly selected subdirectory (for
-/// example `history`). `None` means the entry does not map onto a single
-/// project root; callers keep the project-relative paths and the compiler
-/// reports the conflict instead of guessing a binding.
-fn project_path_prefix(artifact: &Artifact, entry_rel: &str) -> Option<String> {
-    if artifact
-        .modules
-        .iter()
-        .any(|module| module.relative_path == entry_rel)
-    {
-        return Some(String::new());
-    }
-    let entry_module = artifact
-        .modules
-        .iter()
-        .find(|module| module.id == artifact.project.entry_module_id)?;
-    let suffix = format!("/{entry_rel}");
-    entry_module
-        .relative_path
-        .strip_suffix(&suffix)
-        .map(str::to_string)
+/// The core CLI reports module paths relative to the Marqdo project root, which
+/// may be the knowledge root itself (Direct), a descendant of it
+/// (ProjectRelative), or an ancestor of it (RootRelative). The knowledge root
+/// is never assumed to equal one project root: a workspace can contain several
+/// independent project roots.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum ProjectPathMapping {
+    Direct,
+    ProjectRelative(String),
+    RootRelative(String),
 }
 
-/// Strip the project prefix from one module path. `None` means the module is
-/// outside the selected knowledge root and must not be indexed.
-fn module_path_under_root(module_path: &str, project_prefix: &Option<String>) -> Option<String> {
-    match project_prefix.as_deref() {
-        // The root is the project root (or the artifact shape was not
-        // recognised): keep the reported path unchanged.
-        None | Some("") => Some(module_path.to_string()),
-        Some(prefix) => module_path
+fn project_path_mapping(artifact: &Artifact, entry_rel: &str) -> ProjectPathMapping {
+    let Some(entry_module) = artifact
+        .modules
+        .iter()
+        .find(|module| module.id == artifact.project.entry_module_id)
+    else {
+        return ProjectPathMapping::Direct;
+    };
+    let entry = entry_rel.trim_matches('/');
+    let module_rel = entry_module.relative_path.trim_matches('/');
+    if entry == module_rel {
+        return ProjectPathMapping::Direct;
+    }
+    if let Some(prefix) = entry.strip_suffix(module_rel) {
+        let prefix = prefix.trim_end_matches('/');
+        if !prefix.is_empty() {
+            return ProjectPathMapping::ProjectRelative(prefix.to_string());
+        }
+    }
+    if let Some(prefix) = module_rel.strip_suffix(entry) {
+        let prefix = prefix.trim_end_matches('/');
+        if !prefix.is_empty() {
+            return ProjectPathMapping::RootRelative(prefix.to_string());
+        }
+    }
+    // Unrecognised shape: keep the reported path rather than inventing a
+    // prefix. A true mismatch is reported by the existing source checks.
+    ProjectPathMapping::Direct
+}
+
+fn mapping_scope_key(mapping: &ProjectPathMapping) -> String {
+    match mapping {
+        ProjectPathMapping::ProjectRelative(prefix) => prefix.clone(),
+        ProjectPathMapping::Direct | ProjectPathMapping::RootRelative(_) => String::new(),
+    }
+}
+
+/// Namespace every identity that belongs to one project root.
+///
+/// The core CLI uses `root:default` for projects without a manifest. Two such
+/// projects in one knowledge root therefore report the same module, function
+/// and callable identities. The scope suffix is derived from the project-root
+/// path relative to the knowledge root, so identities stay deterministic and
+/// two independent projects cannot bind to each other's functions.
+fn namespace_artifact(artifact: &mut Artifact, scope: &str) {
+    if scope.is_empty() {
+        return;
+    }
+    let old_root = artifact.project.root_id.clone();
+    if old_root.is_empty() {
+        return;
+    }
+    // Module/function identities use the module-id prefix, which is
+    // `root:default` for projects without a manifest even when `root_id` is a
+    // content snapshot digest. Namespace the identity prefix, not the digest.
+    let old_id_root = artifact
+        .project
+        .entry_module_id
+        .split_once("::")
+        .map(|(prefix, _)| prefix.to_string())
+        .unwrap_or_else(|| old_root.clone());
+    let new_id_root = format!("{old_id_root}#scope={scope}");
+    let rewrite = |value: &mut String| {
+        if let Some(rest) = value.strip_prefix(&old_id_root) {
+            *value = format!("{new_id_root}{rest}");
+        }
+    };
+    artifact.project.root_id = format!("{old_root}#scope={scope}");
+    rewrite(&mut artifact.project.entry_module_id);
+    for module in &mut artifact.modules {
+        rewrite(&mut module.id);
+        rewrite(&mut module.package_instance_id);
+        for unit in &mut module.units {
+            rewrite(&mut unit.id);
+            if let Some(parent) = &mut unit.parent_id {
+                rewrite(parent);
+            }
+            if let Some(function) = &mut unit.function {
+                rewrite(function);
+            }
+        }
+        for function in &mut module.functions {
+            rewrite(&mut function.id);
+            rewrite(&mut function.unit_id);
+        }
+        for anchor in &mut module.anchors {
+            rewrite(&mut anchor.unit_id);
+        }
+        for import in &mut module.imports {
+            if let Some(resolved) = &mut import.resolved {
+                rewrite(resolved);
+            }
+        }
+        for reference in &mut module.references {
+            rewrite(&mut reference.source_unit);
+            if let Some(target) = &mut reference.target_module {
+                rewrite(target);
+            }
+            if let Some(target) = &mut reference.target_unit {
+                rewrite(target);
+            }
+            if let Some(target) = &mut reference.candidate_package_instance_id {
+                rewrite(target);
+            }
+            for candidate in &mut reference.candidates {
+                rewrite(candidate);
+            }
+        }
+        for call in &mut module.calls {
+            rewrite(&mut call.function);
+            if let Some(target) = &mut call.target {
+                rewrite(target);
+            }
+            if let Some(owner) = &mut call.target_owner {
+                rewrite(&mut owner.package);
+            }
+        }
+        for resource in &mut module.resources {
+            rewrite(&mut resource.id);
+            rewrite(&mut resource.module_id);
+            rewrite(&mut resource.unit_id);
+        }
+    }
+}
+
+/// Map one project-relative module path onto the knowledge root.
+fn module_path_under_root(module_path: &str, mapping: &ProjectPathMapping) -> Option<String> {
+    match mapping {
+        ProjectPathMapping::Direct => Some(module_path.to_string()),
+        ProjectPathMapping::ProjectRelative(prefix) => Some(format!("{prefix}/{module_path}")),
+        ProjectPathMapping::RootRelative(prefix) => module_path
             .strip_prefix(prefix)
             .and_then(|rest| rest.strip_prefix('/'))
             .map(str::to_string),
@@ -1862,6 +2019,7 @@ fn module_to_facts(
     module: &Module,
     context: &ProjectContext,
     rel_path: &str,
+    mapping: &ProjectPathMapping,
 ) -> Result<DocumentFacts, DiagnosticSet> {
     let path = rel_path.to_string();
     let mut problems = DiagnosticSet::new();
@@ -1986,7 +2144,10 @@ fn module_to_facts(
                 target_module: reference.target_module.clone(),
                 target_unit: reference.target_unit.clone(),
                 candidate_package_instance_id: reference.candidate_package_instance_id.clone(),
-                candidate_path: reference.candidate_path.clone(),
+                candidate_path: reference
+                    .candidate_path
+                    .as_deref()
+                    .and_then(|candidate| module_path_under_root(candidate, mapping)),
                 fragment: reference.fragment.clone(),
                 candidates: reference.candidates.clone(),
             }),
@@ -2167,6 +2328,57 @@ mod tests {
     }
 
     #[test]
+    fn project_identity_must_match_its_kind_and_entry_module() {
+        for (root_id, reason) in [
+            ("root:@0.1.0", "requires"),
+            ("root:different@0.1.0", "entry module"),
+            (
+                "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+                "requires",
+            ),
+        ] {
+            let problems = expect_invalid(tampered(|value| {
+                value["project"]["root_id"] = serde_json::json!(root_id);
+            }));
+            let diagnostic = problems
+                .iter()
+                .find(|diagnostic| diagnostic.message.contains("project.root_id"))
+                .unwrap();
+            assert_eq!(diagnostic.code, code::ANALYSIS_INVALID);
+            assert!(diagnostic.message.contains(reason));
+            assert!(diagnostic.hints[0].contains("regenerate Analysis with the current Marqdo CLI"));
+        }
+    }
+
+    #[test]
+    fn parameter_span_diagnostic_reports_the_actual_range_failure() {
+        let artifact = valid();
+        let source = &artifact.modules[0].source;
+        let (multibyte, _) = source
+            .char_indices()
+            .find(|(_, ch)| !ch.is_ascii())
+            .unwrap();
+        for (start, end, reason) in [
+            (multibyte + 1, multibyte + 1, "splits a UTF-8 character"),
+            (source.len(), source.len() + 1, "is outside the"),
+            (source.len(), 0, "has its end before its start"),
+        ] {
+            let problems = expect_invalid(tampered(|value| {
+                value["modules"][0]["functions"][0]["signature"]["params"][0]["span"] =
+                    serde_json::json!({"start": start, "end": end});
+            }));
+            let diagnostic = problems
+                .iter()
+                .find(|diagnostic| diagnostic.message.starts_with("parameter span"))
+                .unwrap();
+            assert_eq!(diagnostic.code, code::ANALYSIS_INVALID);
+            assert_eq!(diagnostic.path.as_deref(), Some("physics/mechanics.mq.md"));
+            assert!(diagnostic.message.contains(reason));
+            assert!(diagnostic.hints[0].contains("regenerate Analysis with the current Marqdo CLI"));
+        }
+    }
+
+    #[test]
     fn nested_root_project_paths_are_mapped_onto_the_selected_root() {
         let mut value: serde_json::Value = serde_json::from_str(FIXTURE).unwrap();
         let module_id = "root:demo@0.1.0::history/physics/mechanics.mq.md";
@@ -2176,22 +2388,24 @@ mod tests {
         let artifact: Artifact = serde_json::from_value(value).unwrap();
 
         // Root == project root: the reported path is already root-relative.
+        let direct = project_path_mapping(&artifact, "history/physics/mechanics.mq.md");
+        assert_eq!(direct, ProjectPathMapping::Direct);
         assert_eq!(
-            project_path_prefix(&artifact, "history/physics/mechanics.mq.md"),
-            Some(String::new())
+            module_path_under_root("history/physics/mechanics.mq.md", &direct).as_deref(),
+            Some("history/physics/mechanics.mq.md")
         );
         // Root == explicitly selected `history/` subdirectory of the project.
-        let prefix = project_path_prefix(&artifact, "physics/mechanics.mq.md").unwrap();
-        assert_eq!(prefix, "history");
+        let mapping = project_path_mapping(&artifact, "physics/mechanics.mq.md");
         assert_eq!(
-            module_path_under_root("history/physics/mechanics.mq.md", &Some(prefix)).as_deref(),
+            mapping,
+            ProjectPathMapping::RootRelative("history".to_string())
+        );
+        assert_eq!(
+            module_path_under_root("history/physics/mechanics.mq.md", &mapping).as_deref(),
             Some("physics/mechanics.mq.md")
         );
         // A project module outside the selected root is never re-bound.
-        assert_eq!(
-            module_path_under_root("normal/other.mq.md", &Some("history".to_string())),
-            None
-        );
+        assert_eq!(module_path_under_root("normal/other.mq.md", &mapping), None);
     }
 
     #[test]
@@ -2203,9 +2417,44 @@ mod tests {
         value["project"]["entry_module_id"] = serde_json::json!(module_id);
         let artifact: Artifact = serde_json::from_value(value).unwrap();
 
-        // Independent package roots cannot be merged under one Analysis
-        // identity; the compiler fails closed with an actionable diagnostic.
-        assert_eq!(project_path_prefix(&artifact, "a/index.mq.md"), None);
+        // An independent package root inside the selected root is mapped onto
+        // `a/index.mq.md` and namespaced so its `root:default` identity cannot
+        // collide with another package.
+        let mapping = project_path_mapping(&artifact, "a/index.mq.md");
+        assert_eq!(
+            mapping,
+            ProjectPathMapping::ProjectRelative("a".to_string())
+        );
+        assert_eq!(
+            module_path_under_root("index.mq.md", &mapping).as_deref(),
+            Some("a/index.mq.md")
+        );
+    }
+
+    #[test]
+    fn namespace_artifact_rewrites_every_project_identity() {
+        let mut artifact = valid();
+        let old_root = artifact.project.root_id.clone();
+        namespace_artifact(&mut artifact, "pkg/a");
+        let new_root = format!("{old_root}#scope=pkg/a");
+        assert_eq!(artifact.project.root_id, new_root);
+        assert!(artifact.project.entry_module_id.starts_with(&new_root));
+        for module in &artifact.modules {
+            assert!(module.id.starts_with(&new_root));
+            assert!(module.package_instance_id.starts_with(&new_root));
+            for unit in &module.units {
+                assert!(unit.id.starts_with(&new_root));
+            }
+            for function in &module.functions {
+                assert!(function.id.starts_with(&new_root));
+                assert!(function.unit_id.starts_with(&new_root));
+            }
+            for resource in &module.resources {
+                assert!(resource.id.starts_with(&new_root));
+                assert!(resource.module_id.starts_with(&new_root));
+                assert!(resource.unit_id.starts_with(&new_root));
+            }
+        }
     }
 
     #[test]
@@ -2223,6 +2472,7 @@ mod tests {
             &artifact.modules[0],
             &context,
             &artifact.modules[0].relative_path,
+            &ProjectPathMapping::Direct,
         )
         .unwrap();
         assert!(
@@ -2255,6 +2505,7 @@ mod tests {
             &artifact.modules[0],
             &context,
             &artifact.modules[0].relative_path,
+            &ProjectPathMapping::Direct,
         )
         .unwrap();
         assert_eq!(facts.units.len(), 4);
@@ -2471,5 +2722,51 @@ mod tests {
             },
         ];
         assert_eq!(entry_candidates(&files), vec!["a.mq.md", "b.mq.md"]);
+    }
+
+    #[test]
+    fn unicode_manifest_identity_is_accepted_verbatim() {
+        // The CLI emits `root:<project.name>@<project.version>` without
+        // transliterating or rejecting non-ASCII names. Renaming every
+        // identity in a real artifact must still validate.
+        let renamed = FIXTURE.replace("root:demo@0.1.0", "root:读数统计@0.1.0");
+        let artifact =
+            parse_and_validate(renamed.as_bytes()).expect("Unicode manifest identity is valid");
+        assert_eq!(artifact.project.root_id, "root:读数统计@0.1.0");
+        assert_eq!(
+            artifact.project.entry_module_id,
+            "root:读数统计@0.1.0::physics/mechanics.mq.md"
+        );
+        assert!(artifact.modules[0].id.starts_with("root:读数统计@0.1.0::"));
+    }
+
+    #[test]
+    fn manifest_identity_shape_does_not_assume_ascii_or_semver() {
+        for accepted in [
+            "root:读数统计@0.1.0",
+            "root:读数统计@下一版",
+            "root:读@数@1.0",
+            "root:@读数@1.0",
+            "root:读数统计@v1-预览",
+        ] {
+            assert!(
+                valid_manifest_root_id(accepted),
+                "CLI-compatible manifest identity {accepted:?} must be accepted"
+            );
+        }
+        for rejected in [
+            "",
+            "root:",
+            "root:读数统计",
+            "root:@",
+            "root:读数统计@ ",
+            "root: @0.1.0",
+            &format!("sha256:{}", "a".repeat(64)),
+        ] {
+            assert!(
+                !valid_manifest_root_id(rejected),
+                "identity {rejected:?} must be rejected for `identity_kind: manifest`"
+            );
+        }
     }
 }

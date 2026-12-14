@@ -7,6 +7,11 @@ use marqdo_knowledge::compiler;
 use marqdo_knowledge::query;
 use std::path::{Path, PathBuf};
 
+fn core_bin() -> Option<PathBuf> {
+    let path = PathBuf::from(std::env::var_os("MARQDO_TEST_BIN")?);
+    path.is_file().then_some(path)
+}
+
 fn project(files: &[(&str, &str)]) -> PathBuf {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().to_path_buf();
@@ -25,7 +30,9 @@ fn compile(root: &Path) {
     let args = CompileArgs {
         root: root.to_path_buf(),
         exclude: Vec::new(),
+        exclude_from: Vec::new(),
         rebuild: false,
+        summary: false,
         json: true,
         embedding: EmbeddingArgs::default(),
     };
@@ -44,6 +51,7 @@ fn query_args(root: &Path, query: &str) -> QueryArgs {
         reverse: false,
         slice: None,
         format: OutputFormat::Json,
+        json: false,
         snapshot: false,
         semantic: false,
         embedding: EmbeddingArgs::default(),
@@ -298,6 +306,10 @@ fn check_sees_the_database_as_current_after_compile() {
 
 #[test]
 fn hits_expose_entry_navigation_and_concept_roles() {
+    let Some(bin) = core_bin() else {
+        eprintln!("skip: MARQDO_TEST_BIN is not set");
+        return;
+    };
     let root = project(&[
         ("index.md", "# 知识入口\n\n导航到 [机制](mechanics.md)。\n"),
         ("mechanics.md", "# 机制\n\n## 说明\n\n机制正文。\n"),
@@ -307,7 +319,16 @@ fn hits_expose_entry_navigation_and_concept_roles() {
             "# @knowledge 计算\n\n## 说明\n\n可执行文稿。\n",
         ),
     ]);
-    compile(&root);
+    let args = CompileArgs {
+        root: root.clone(),
+        exclude: Vec::new(),
+        exclude_from: Vec::new(),
+        rebuild: false,
+        summary: false,
+        json: true,
+        embedding: EmbeddingArgs::default(),
+    };
+    compiler::compile(&args, Some(&bin)).unwrap();
     for (query, expected) in [
         ("知识入口", "index"),
         ("机制", "concept"),

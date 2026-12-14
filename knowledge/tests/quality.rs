@@ -31,7 +31,9 @@ fn compile(root: &Path) {
         &CompileArgs {
             root: root.to_path_buf(),
             exclude: Vec::new(),
+            exclude_from: Vec::new(),
             rebuild: false,
+            summary: false,
             json: true,
             embedding: EmbeddingArgs::default(),
         },
@@ -52,6 +54,7 @@ fn query_args(root: &Path, text: &str) -> QueryArgs {
         reverse: false,
         slice: None,
         format: OutputFormat::Json,
+        json: false,
         snapshot: false,
         semantic: false,
         embedding: EmbeddingArgs::default(),
