@@ -1,0 +1,37 @@
+name: release evidence
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing public release tag
+        required: true
+        type: string
+      source_sha:
+        description: Approved public commit currently named by the tag
+        required: true
+        type: string
+      run_id:
+        description: Successful production release run ID
+        required: true
+        type: string
+      evidence_sha256:
+        description: Independently verified SHA-256 of the evidence document
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  supplement:
+    permissions:
+      contents: write
+      actions: read
+    uses: cflmy/marqdo/.github/workflows/release-evidence.yml@dd69c0d26c18a209f040844883b8b77f8453d55e
+    with:
+      root_ref: dd69c0d26c18a209f040844883b8b77f8453d55e
+      tag: ${{ inputs.tag }}
+      source_sha: ${{ inputs.source_sha }}
+      run_id: ${{ inputs.run_id }}
+      evidence_sha256: ${{ inputs.evidence_sha256 }}
