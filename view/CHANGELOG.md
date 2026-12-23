@@ -1,3 +1,63 @@
+## 3.1.1-beta.3 - 2026-12-23
+
+### Fixed
+
+- Validate multi-module call targets against all functions declared across
+  loaded `raw.modules` instead of only the entry module, unblocking local
+  relative imports, `std:*` / implicit `打印`, and `@dep` package callers,
+  while keeping caller ownership (`call.function`) strict to the entry module.
+- Enforce global uniqueness and `module.id::` scoping for loaded function IDs,
+  validate `call.span` bounds, reject duplicate call sites and inconsistent
+  `reason` fields, and recursively validate/format nested `member` callees
+  (such as `alias.Namespace.fn`) and `expression` callee spans.
+- Strictly validate cross-module resolved reference `target_unit` values
+  against the referenced `target_module`'s unit set instead of accepting them
+  solely on module existence.
+
+### Added
+
+- Multi-module positive/negative contract tests covering cross-module calls,
+  nested `member` callees, cross-module references, and fail-closed rejections.
+- Multi-module Observation anchoring and rendering regression tests confirming
+  entry-anchored calls, unanchored foreign events, import chips, and nested
+  member call side-note labels.
+
+## 3.1.1-beta.2 - 2026-12-12
+
+### Added
+
+- Wide-screen execution and link side notes: curves connect executable
+  carriers to their notes, same-page link curves continue to the destination
+  heading, cross-document and external links show the target path or URL, and
+  narrow screens use inline notes.
+- Per-function invocation history: the `调用记录` selector switches repeated
+  runs/calls at one site, with direct jumps from call sites and separate
+  branch/loop decisions.
+- Explicit observation selection in the run plan: choose parameter and
+  variable names (at most 16 total), optionally request text values. No
+  values are requested by default.
+- `examples/order-delivery`: three orders exercise three branches and observe
+  `subtotal`, `pickup` and `shipping`.
+
+### Changed
+
+- Execution annotations use the existing Analysis spans and Observation
+  frame/instance identity. `@exec` / `@knowledge` headings display the
+  localized `执行` / `知识` labels.
+- Link side notes use the exact Analysis reference state and resolved
+  destination path; same-page fragment hrefs target content anchors.
+- Table alignment is expressed with data attributes; visual tokens document
+  the 1220px side-note threshold.
+
+### Fixed
+
+- Each independently evaluated branch arm is matched as its own annotation
+  site, so `else if` conditions and repeated calls receive the right note.
+- Observation decoding validates `frame_id`, parent frames and the selected
+  scalar capture policy; unsupported or oversized value shapes fail closed.
+- Browser acceptance covers the new side notes and destinations, including
+  the same-line double-link case.
+
 ## 3.1.1-beta.1
 
 - Adopt CLI `3.1.1-beta.2` versionless `marqdo.analysis` and

@@ -109,6 +109,8 @@ async function verifyOffline(browser, url) {
   await page.emulateMedia({ media: "print" });
   assert.equal(await page.locator(".mq-snapshot").isVisible(), true);
   await page.emulateMedia({ media: "screen" });
+  await page.getByRole("link", { name: "本页公式", exact: true }).click();
+  assert.match(await page.locator(":target").innerText(), /计算均值/);
   await page.getByRole("link", { name: "误差说明", exact: true }).click();
   await imagesLoaded(page, 3);
   assert.equal(decodeURIComponent(new URL(page.url()).hash), "#误差-2");
@@ -139,6 +141,79 @@ async function verifyOffline(browser, url) {
     await page.goto(url);
     await imagesLoaded(page, 1);
     assert.equal(await page.locator("math mfrac").count(), 1);
+
+    // Each reference is presented as its original anchor plus a separate note
+    // anchor. The note must keep the sanitized destination so the visual rail
+    // can never send a click somewhere the source anchor would not.
+    const referenceSite = (name) => page.locator(".mq-reference-site").filter({
+      has: page.locator(".mq-reference-source", { hasText: name }),
+    });
+    const noteLabel = async (note) =>
+      ((await note.getAttribute("aria-label")) || (await note.innerText())).trim();
+    const samePageSite = referenceSite("本页公式");
+    const crossDocSite = referenceSite("误差说明");
+    assert.equal(await samePageSite.count(), 1);
+    assert.equal(await crossDocSite.count(), 1);
+    const samePageSource = samePageSite.locator(".mq-reference-source");
+    const samePageNote = samePageSite.locator("a.mq-reference-note");
+    const crossDocSource = crossDocSite.locator(".mq-reference-source");
+    const crossDocNote = crossDocSite.locator("a.mq-reference-note");
+    assert.equal(await samePageNote.count(), 1);
+    assert.equal(await crossDocNote.count(), 1);
+    for (const [source, note] of [[samePageSource, samePageNote], [crossDocSource, crossDocNote]]) {
+      assert.equal(await note.getAttribute("href"), await source.getAttribute("href"));
+      assert.equal(await note.evaluate(node => node.href), await source.evaluate(node => node.href));
+    }
+    assert.match(await samePageNote.getAttribute("href"), /^#/);
+    assert.equal(decodeURIComponent(new URL(await samePageNote.evaluate(node => node.href)).hash), "#计算均值");
+    const crossDocHref = new URL(await crossDocNote.evaluate(node => node.href));
+    assert.equal(crossDocHref.pathname, "/file");
+    assert.equal(crossDocHref.searchParams.get("path"), "docs/explanation.mq.md");
+    assert.equal(decodeURIComponent(crossDocHref.hash), "#误差-2");
+    const samePageLabel = await noteLabel(samePageNote);
+    const crossDocLabel = await noteLabel(crossDocNote);
+    assert.ok(samePageLabel.includes("计算均值"), samePageLabel);
+    assert.ok(crossDocLabel.includes("误差"), crossDocLabel);
+
+    const samePageConnector = page.locator(
+      'svg g[data-connector-for][data-reference-target="计算均值"]');
+    await samePageConnector.first().waitFor({ state: "attached" });
+    assert.equal(await samePageConnector.count(), 1);
+    assert.notEqual(await samePageConnector.getAttribute("data-connector-for"), null);
+    assert.notEqual(await samePageSite.getAttribute("data-note-rail"), null);
+    assert.notEqual(await crossDocSite.getAttribute("data-note-rail"), null);
+    const route = samePageConnector.locator("path.mq-reference-route");
+    assert.equal(await route.count(), 1);
+    const points = await route.evaluate(routePath => {
+      const matrix = routePath.getScreenCTM();
+      const start = routePath.getPointAtLength(0).matrixTransform(matrix);
+      const end = routePath.getPointAtLength(routePath.getTotalLength()).matrixTransform(matrix);
+      return {
+        start: { x: start.x, y: start.y },
+        end: { x: end.x, y: end.y },
+        length: routePath.getTotalLength(),
+      };
+    });
+    const noteBox = await samePageNote.boundingBox();
+    const headingBox = await page.locator("h2[id=计算均值]").boundingBox();
+    assert.ok(noteBox && headingBox);
+    const boxDistance = (point, box) => Math.hypot(
+      Math.max(box.x - point.x, 0, point.x - box.x - box.width),
+      Math.max(box.y - point.y, 0, point.y - box.y - box.height));
+    assert.ok(points.length > 1, JSON.stringify(points));
+    assert.ok(boxDistance(points.start, noteBox) < boxDistance(points.start, headingBox),
+      JSON.stringify({ points, noteBox, headingBox }));
+    assert.ok(boxDistance(points.end, headingBox) < boxDistance(points.end, noteBox),
+      JSON.stringify({ points, noteBox, headingBox }));
+
+    // The note itself, not the source anchor, drives at least one navigation.
+    await samePageNote.click();
+    assert.match(await page.locator(":target").innerText(), /计算均值/);
+    const samePage = page.getByRole("link", { name: "本页公式", exact: true });
+    assert.equal(await samePage.getAttribute("data-reference-state"), "resolved");
+    assert.match(await samePage.getAttribute("href"), /^#/);
+    await samePage.click();
+    assert.match(await page.locator(":target").innerText(), /计算均值/);
     await page.getByRole("link", { name: "误差说明", exact: true }).click();
     await imagesLoaded(page, 3);
     assert.equal(await page.locator(":target").textContent(), "误差");
@@ -265,6 +340,12 @@ async function verifyOffline(browser, url) {
     await mobile.goto(url);
     await imagesLoaded(mobile, 1);
     assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    // Narrow layouts keep the source anchors readable but do not reserve a
+    // note rail or draw connectors outside the reading column.
+    assert.equal(await mobile.locator(".mq-reference-site[data-note-rail]").count(), 0);
+    assert.equal(await mobile.locator("svg g[data-reference-target]").count(), 0);
+    assert.equal(await mobile.locator(".mq-reference-source", { hasText: "本页公式" }).isVisible(), true);
+    assert.equal(await mobile.locator("a.mq-reference-note").first().isVisible(), true);
     await screenshot(mobile, "mobile-reader.png");
     await context.close();
     server.kill();

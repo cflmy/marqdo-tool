@@ -10,7 +10,7 @@
 //! Markdown is serialized here from the View-owned `DocBlock` tree, with raw
 //! HTML omitted by default and every URL scheme sanitized.
 
-use crate::protocol::analysis_v3::{source_id, UnitKind};
+use crate::protocol::analysis_v3::{source_id, ReferenceState, UnitKind};
 use crate::reader::assets::AssetBundle;
 use crate::reader::markdown::{DocBlock, Inline, TableAlign};
 use crate::reader::model::{anchor_for_span, PresentationModel};
@@ -606,6 +606,7 @@ impl ReaderRenderer {
             r##"<details class="mq-run-panel" id="mq-run-panel" data-run-state="idle" aria-labelledby="mq-run-title" open hidden>
   <summary id="mq-run-title">本次执行</summary>
   <p id="mq-run-status" class="mq-run-status" role="status" aria-live="polite">尚未运行。点击 Dock 的“运行”执行 main，或在函数面板选择函数。</p>
+  <label class="mq-run-history" hidden>运行记录 <select id="mq-run-history"></select></label>
   <div id="mq-run-actions" class="mq-run-actions" hidden>
     <button type="button" class="mq-secondary" data-action="cancel-run">取消运行</button>
   </div>
@@ -705,7 +706,7 @@ impl ReaderRenderer {
     <li><button type="button" data-action="mode-document">文档态 <span class="mq-menu-hint">原始 Markdown 阅读</span></button></li>
     <li><button type="button" data-action="mode-source">源码态 <span class="mq-menu-hint">逐行原文，含标记</span></button></li>
     <li><button type="button" data-action="functions">函数大纲 <span class="mq-menu-hint">来自 marqdo.analysis</span></button></li>
-    <li><button type="button" data-action="unsupported">未提供的能力 <span class="mq-menu-hint">变量 / 内存 / 调试 / 证明</span></button></li>
+    <li><button type="button" data-action="unsupported">未提供的能力 <span class="mq-menu-hint">内存 / 调试 / 证明</span></button></li>
     <li><button type="button" data-action="print">打印 <span class="mq-menu-hint">隐藏交互与装饰</span></button></li>
     <li><button type="button" data-action="about">关于 Marqdo View <span class="mq-menu-hint">版本与协议</span></button></li>
   </ul>
@@ -934,15 +935,6 @@ fn render_block(
                 );
             }
             let (badge, cleaned) = display_heading_content(content, unit);
-            let section_span = unit
-                .and_then(|unit| unit.span.start.checked_sub(0).map(|_| unit.span))
-                .map(|span| {
-                    format!(
-                        " data-section-start=\"{}\" data-section-end=\"{}\"",
-                        span.start, span.end
-                    )
-                })
-                .unwrap_or_default();
             let data_semantic = if let Some((_, data)) = badge {
                 data
             } else if let Some(unit) = unit {
@@ -965,7 +957,7 @@ fn render_block(
                 span.start,
                 span.end,
             );
-            let _ = section_span;
+            render_inlines(html, &cleaned, model, ctx, current, assets);
             if let Some(badge) = badge {
                 let _ = write!(
                     html,
@@ -973,7 +965,7 @@ fn render_block(
                     badge.1, badge.0
                 );
             }
-            render_inlines(html, &cleaned, model, ctx, current, assets);
+            let function = function_at(model, *span);
             let interaction = if ctx.live && ctx.core_available {
                 model.semantic.as_ref().and_then(|analysis| {
                     analysis
@@ -987,6 +979,10 @@ fn render_block(
                 html.push_str(&function_call_button(function, &function.local_name));
             }
             let _ = write!(html, "</h{level}>\n");
+            if let Some(function) = function.filter(|_| ctx.live && ctx.annotations) {
+                let _ = write!(html, "<div class=\"mq-invocation\" data-invocation-for=\"{}\" data-invocation-label=\"{}\" hidden></div>",
+                    escape_attr(&function.id), escape_attr(&function.local_name));
+            }
             if let Some((analysis, function)) = interaction {
                 render_function_interaction(html, model, analysis, function);
             }
@@ -1183,8 +1179,8 @@ fn display_heading_content(
     };
     let plain: String = content.iter().map(Inline::plain_text).collect();
     for (prefix, badge, data) in [
-        ("@exec ", "EXEC", "exec"),
-        ("@knowledge ", "KNOWLEDGE", "knowledge"),
+        ("@exec ", "执行", "exec"),
+        ("@knowledge ", "知识", "knowledge"),
     ] {
         if let Some(rest) = plain.strip_prefix(prefix) {
             if normalize_heading_name(rest) == unit.name {
@@ -1266,93 +1262,8 @@ fn render_inline(
             let _ = span;
             html.push_str(&escape_text(literal));
         }
-        Inline::Code {
-            span,
-            literal,
-            ticks: _,
-        } => {
-            let anchor = if ctx.annotations {
-                projection.and_then(|projection| projection.statement_for_inline(*span))
-            } else {
-                None
-            };
-            html.push_str("<code");
-            if let Some((_, statement)) = anchor {
-                let id = source_id(
-                    &model.document.identity.module_id,
-                    statement.span,
-                    &format!("statement-{}", statement.kind.data_value()),
-                );
-                let _ = write!(
-                    html,
-                    " class=\"mq-anchor\" data-annotation-source=\"analysis\" data-source-id=\"{id}\" data-statement-kind=\"{kind}\" title=\"静态语句：{label}\"",
-                    id = escape_attr(&id),
-                    kind = statement.kind.data_value(),
-                    label = statement.kind.label()
-                );
-            }
-            html.push('>');
-            html.push_str(&escape_text(literal));
-            html.push_str("</code>");
-            if let Some((_, statement)) = anchor {
-                render_run_chips(html, model, statement.span);
-            }
-        }
-        Inline::Strong { span, children } => {
-            let anchor = if ctx.annotations {
-                projection.and_then(|projection| projection.statement_for_inline(*span))
-            } else {
-                None
-            };
-            html.push_str("<strong");
-            if let Some((_, statement)) = anchor {
-                let id = source_id(
-                    &model.document.identity.module_id,
-                    statement.span,
-                    &format!("statement-{}", statement.kind.data_value()),
-                );
-                let _ = write!(
-                    html,
-                    " class=\"mq-anchor\" data-annotation-source=\"analysis\" data-source-id=\"{id}\" data-statement-kind=\"{kind}\" title=\"静态语句：{label}\"",
-                    id = escape_attr(&id),
-                    kind = statement.kind.data_value(),
-                    label = statement.kind.label()
-                );
-            }
-            html.push('>');
-            render_inlines(html, children, model, ctx, current, assets_placeholder());
-            html.push_str("</strong>");
-            if let Some((_, statement)) = anchor {
-                render_run_chips(html, model, statement.span);
-            }
-        }
-        Inline::Emph { span, children } => {
-            let anchor = if ctx.annotations {
-                projection.and_then(|projection| projection.statement_for_inline(*span))
-            } else {
-                None
-            };
-            html.push_str("<em");
-            if let Some((_, statement)) = anchor {
-                let id = source_id(
-                    &model.document.identity.module_id,
-                    statement.span,
-                    &format!("statement-{}", statement.kind.data_value()),
-                );
-                let _ = write!(
-                    html,
-                    " class=\"mq-anchor\" data-annotation-source=\"analysis\" data-source-id=\"{id}\" data-statement-kind=\"{kind}\" title=\"静态语句：{label}\"",
-                    id = escape_attr(&id),
-                    kind = statement.kind.data_value(),
-                    label = statement.kind.label()
-                );
-            }
-            html.push('>');
-            render_inlines(html, children, model, ctx, current, assets_placeholder());
-            html.push_str("</em>");
-            if let Some((_, statement)) = anchor {
-                render_run_chips(html, model, statement.span);
-            }
+        Inline::Code { .. } | Inline::Strong { .. } | Inline::Emph { .. } => {
+            render_execution_carrier(html, inline, model, ctx, current);
         }
         Inline::Strikethrough { children, .. } => {
             html.push_str("<del>");
@@ -1368,6 +1279,20 @@ fn render_inline(
             let reference = projection.and_then(|projection| projection.reference_for_span(*span));
             let reference_state = reference.map(|reference| reference.state);
             let reference_href = reference.and_then(|reference| match reference.state {
+                crate::protocol::analysis_v3::ReferenceState::Resolved
+                    if reference.target_module.as_deref()
+                        == Some(model.document.identity.module_id.as_str())
+                        && reference
+                            .fragment
+                            .as_deref()
+                            .is_some_and(|part| !part.is_empty()) =>
+                {
+                    reference
+                        .fragment
+                        .as_deref()
+                        .filter(|fragment| !fragment.is_empty())
+                        .map(|fragment| fragment_href(&super::links::content_anchor(fragment)))
+                }
                 crate::protocol::analysis_v3::ReferenceState::Resolved => {
                     // A resolved module target is linked through the project
                     // document map; the fragment is preserved as written.
@@ -1378,8 +1303,7 @@ fn render_inline(
                                 let mut href = ctx.links.document_href(current, &target);
                                 if let Some(fragment) = &reference.fragment {
                                     if !fragment.is_empty() {
-                                        href.push('#');
-                                        href.push_str(&percent_encode_path(
+                                        href.push_str(&fragment_href(
                                             &super::links::content_anchor(fragment),
                                         ));
                                     }
@@ -1431,6 +1355,20 @@ fn render_inline(
             );
             match target {
                 Some(href) => {
+                    let annotation = (ctx.annotations && !ctx.embedded && !href.is_empty())
+                        .then(|| reference_destination(model, reference, url, &href));
+                    let id = source_id(&model.document.identity.module_id, *span, "reference");
+                    if let Some((same_page, _, _)) = &annotation {
+                        let _ = write!(
+                            html,
+                            "<span class=\"mq-reference-site\" data-source-id=\"{id}\""
+                        );
+                        if let Some(anchor) = same_page {
+                            let _ =
+                                write!(html, " data-reference-target=\"{}\"", escape_attr(anchor));
+                        }
+                        html.push('>');
+                    }
                     let _ = write!(html, "<a href=\"{href}\"", href = escape_attr(&href));
                     if !title.is_empty() {
                         let _ = write!(html, " title=\"{}\"", escape_attr(title));
@@ -1438,12 +1376,33 @@ fn render_inline(
                     if let Some(state) = state {
                         let _ = write!(html, " data-reference-state=\"{}\"", escape_attr(state));
                     }
-                    if unverified {
-                        html.push_str(" class=\"mq-link-unverified\"");
+                    if annotation.is_some() {
+                        let _ = write!(html, " aria-describedby=\"mq-link-destination-{id}\"");
+                    }
+                    match (annotation.is_some(), unverified) {
+                        (true, true) => {
+                            html.push_str(" class=\"mq-reference-source mq-link-unverified\"")
+                        }
+                        (true, false) => html.push_str(" class=\"mq-reference-source\""),
+                        (false, true) => html.push_str(" class=\"mq-link-unverified\""),
+                        _ => {}
                     }
                     html.push('>');
                     render_inlines(html, children, model, ctx, current, assets_placeholder());
                     html.push_str("</a>");
+                    if let Some((_, kind, destination)) = annotation {
+                        let _ = write!(html,
+                            "<a class=\"mq-side-note mq-reference-note\" data-static-note=\"true\" href=\"{}\" aria-label=\"前往 {}\"><span class=\"mq-reference-kind\">{kind}</span><span class=\"mq-reference-address\" id=\"mq-link-destination-{id}\">",
+                            escape_attr(&href), escape_attr(&destination));
+                        let mut start = 0;
+                        for (at, _) in destination.match_indices(['/', '#', '?']) {
+                            html.push_str(&escape_text(&destination[start..at]));
+                            html.push_str("<wbr>");
+                            start = at;
+                        }
+                        html.push_str(&escape_text(&destination[start..]));
+                        html.push_str("</span></a></span>");
+                    }
                 }
                 None => {
                     let class = if state.is_some() {
@@ -1515,10 +1474,9 @@ fn assets_placeholder() -> &'static AssetBundle {
 
 fn align_attr(align: TableAlign) -> &'static str {
     match align {
-        TableAlign::None => "",
-        TableAlign::Left => " style=\"text-align:left\"",
-        TableAlign::Center => " style=\"text-align:center\"",
-        TableAlign::Right => " style=\"text-align:right\"",
+        TableAlign::None | TableAlign::Left => "",
+        TableAlign::Center => " data-align=\"center\"",
+        TableAlign::Right => " data-align=\"right\"",
     }
 }
 
@@ -1654,6 +1612,47 @@ pub(crate) fn fragment_href(anchor: &str) -> String {
     format!("#{}", percent_encode_path(anchor))
 }
 
+fn reference_destination(
+    model: &PresentationModel,
+    reference: Option<&crate::protocol::analysis_v3::StaticReference>,
+    raw: &str,
+    href: &str,
+) -> (Option<String>, &'static str, String) {
+    let same_page = href
+        .strip_prefix('#')
+        .and_then(super::links::decode)
+        .filter(|anchor| model.has_heading_anchor(anchor));
+    if let Some(anchor) = same_page {
+        let heading = model.semantic.as_ref().and_then(|analysis| {
+            let alias = analysis
+                .anchors
+                .iter()
+                .find(|alias| alias.anchor == anchor)?;
+            analysis.unit(&alias.unit_id)
+        });
+        let label = heading
+            .map_or(anchor.as_str(), |unit| unit.name.as_str())
+            .to_owned();
+        return (Some(anchor), "本页标题", label);
+    }
+    let kind = match reference.map(|link| link.state) {
+        Some(ReferenceState::External) => "外部链接",
+        Some(ReferenceState::NotLoaded) => "项目链接 · 未核验",
+        Some(ReferenceState::Resolved) => "项目链接",
+        _ => "链接目标",
+    };
+    let destination = reference
+        .and_then(|link| link.candidate_path.as_ref())
+        .map_or_else(
+            || raw.to_owned(),
+            |path| match reference.and_then(|link| link.fragment.as_deref()) {
+                Some(fragment) if !fragment.is_empty() => format!("{path}#{fragment}"),
+                _ => path.clone(),
+            },
+        );
+    (None, kind, destination)
+}
+
 fn resolve_embedded_link(
     raw: &str,
     current: &SafeRelativePath,
@@ -1730,27 +1729,145 @@ fn render_math(literal: &str, display: bool) -> String {
     })
 }
 
-fn render_run_chips(html: &mut String, model: &PresentationModel, statement_span: SourceSpan) {
-    let Some(run) = &model.run else {
-        return;
-    };
-    let Some(summary) = run.anchor_summary(statement_span) else {
-        return;
-    };
-    let suffix = if summary.count > 1 {
-        format!(" ×{}", summary.count)
-    } else {
-        String::new()
-    };
-    let _ = write!(
-        html,
-        "<span class=\"mq-run-chip\" data-run-seq=\"{seq}\" data-run-kind=\"{kinds}\" title=\"真实 Observation 事件：{count} 条（{kinds}）\">{detail}{suffix}</span>",
-        seq = summary.last_seq,
-        kinds = escape_attr(&summary.kinds.join(",")),
-        count = summary.count,
-        detail = escape_text(&summary.detail),
-        suffix = escape_text(&suffix)
-    );
+fn render_execution_carrier(
+    html: &mut String,
+    inline: &Inline,
+    model: &PresentationModel,
+    ctx: &RenderContext,
+    current: &SafeRelativePath,
+) {
+    use crate::protocol::analysis_v3::StatementKind;
+
+    let carrier = inline.span();
+    let annotation = model
+        .semantic
+        .as_ref()
+        .filter(|_| ctx.annotations)
+        .and_then(|analysis| {
+            if let Some((function, statement, site)) = analysis.statement_for_inline(carrier) {
+                let calls = analysis
+                    .calls
+                    .iter()
+                    .filter(|call| call.function == function.id && site.contains(call.span))
+                    .map(|call| call.callee.as_str())
+                    .collect::<Vec<_>>();
+                let label = match (calls.is_empty(), statement.target.as_deref()) {
+                    (false, _) => format!("调用 {}", calls.join("、")),
+                    (true, Some(target)) => format!("{} · {target}", statement.kind.label()),
+                    _ => statement.kind.label().to_owned(),
+                };
+                let visible = !calls.is_empty()
+                    || matches!(statement.kind, StatementKind::Branch | StatementKind::Loop);
+                return Some((
+                    function.id.as_str(),
+                    vec![site],
+                    statement.kind.data_value(),
+                    label,
+                    visible,
+                ));
+            }
+            let function = analysis
+                .functions
+                .iter()
+                .find(|function| function.span.contains(carrier))?;
+            let params = function
+                .signature
+                .params
+                .iter()
+                .filter(|param| carrier.contains(param.span) && !param.span.is_empty())
+                .map(|param| param.span)
+                .collect::<Vec<_>>();
+            if params.is_empty() {
+                return None;
+            }
+            Some((
+                function.id.as_str(),
+                params,
+                "parameter",
+                "参数".into(),
+                false,
+            ))
+        });
+
+    if let Some((function, sites, kind, label, _)) = &annotation {
+        let source_ids: Vec<String> = sites
+            .iter()
+            .map(|site| {
+                source_id(
+                    &model.document.identity.module_id,
+                    *site,
+                    &format!("statement-{kind}"),
+                )
+            })
+            .collect();
+        let id = &source_ids[0];
+        let _ = write!(html,
+            "<span class=\"mq-execution-site\" data-source-id=\"{id}\" data-source-ids=\"{}\" data-execution-owner=\"{}\" data-statement-kind=\"{kind}\" data-annotation-source=\"analysis\">",
+            source_ids.join(" "), escape_attr(function));
+        let _ = write!(html,
+            "<span class=\"mq-anchor\" data-execution-source tabindex=\"-1\" aria-describedby=\"mq-note-{id}\" title=\"{}\">",
+            escape_attr(label));
+    }
+
+    match inline {
+        Inline::Code { literal, .. } => {
+            let _ = write!(html, "<code>{}</code>", escape_text(literal));
+        }
+        Inline::Strong { children, .. } | Inline::Emph { children, .. } => {
+            let tag = if matches!(inline, Inline::Strong { .. }) {
+                "strong"
+            } else {
+                "em"
+            };
+            let _ = write!(html, "<{tag}>");
+            // A nested Markdown carrier can have the very same source site.
+            let child_context = annotation.as_ref().map(|_| {
+                let mut context = ctx.clone();
+                context.annotations = false;
+                context
+            });
+            render_inlines(
+                html,
+                children,
+                model,
+                child_context.as_ref().unwrap_or(ctx),
+                current,
+                assets_placeholder(),
+            );
+            let _ = write!(html, "</{tag}>");
+        }
+        _ => unreachable!("only Markdown code and emphasis are execution carriers"),
+    }
+
+    if let Some((_, sites, kind, label, visible)) = annotation {
+        html.push_str("</span>");
+        let id = source_id(
+            &model.document.identity.module_id,
+            sites[0],
+            &format!("statement-{kind}"),
+        );
+        let summary = model
+            .run
+            .as_ref()
+            .and_then(|run| run.anchor_summary(sites[0]));
+        let class = if summary.is_some() {
+            " mq-run-chip"
+        } else {
+            ""
+        };
+        let _ = write!(html,
+            "<span class=\"mq-side-note{class}\" id=\"mq-note-{id}\" data-static-note=\"{visible}\"><span class=\"mq-side-label\">{}</span>",
+            escape_text(&label));
+        if let Some(summary) = summary {
+            let _ = write!(
+                html,
+                "<span class=\"mq-side-value\" data-run-seq=\"{}\">{}</span>",
+                summary.last_seq,
+                escape_text(&summary.detail)
+            );
+        }
+        html.push_str("</span></span>");
+    }
 }
 
 fn function_at(
@@ -1851,6 +1968,15 @@ fn render_run_form_dialog(model: &PresentationModel, ctx: &RenderContext) -> Str
     <label>允许读取（read glob，每行一个）<textarea id="mq-grant-read" rows="2" spellcheck="false" placeholder="data/**"></textarea></label>
     <label>允许写入（write glob，每行一个）<textarea id="mq-grant-write" rows="2" spellcheck="false" placeholder="out/*.txt"></textarea></label>
   </div>
+  <details class="mq-observe-selection" id="mq-observe-selection">
+    <summary>本次采集参数或变量的值</summary>
+    <p class="mq-colophon">按文稿里的名称填写，每行一项，合计最多 16 项。同名项会从本次执行涉及的各次调用中采集。</p>
+    <div class="mq-run-grants">
+      <label>参数名<textarea id="mq-observe-parameters" rows="2" spellcheck="false"></textarea></label>
+      <label>变量名<textarea id="mq-observe-variables" rows="2" spellcheck="false"></textarea></label>
+    </div>
+    <label><input type="checkbox" id="mq-observe-text"/> 也采集这些名称对应的文本值</label>
+  </details>
   <p class="mq-colophon">以下是即将提交的参数列表，仅用于审阅。点击“确认执行”后才会运行。</p>
   <pre class="mq-run-command" id="mq-run-command" aria-label="命令预览"></pre>
   <p class="mq-colophon">墙钟上限 {timeout} 秒；结果通过 SSE 推送，不轮询。打开/刷新/导出不会执行。</p>

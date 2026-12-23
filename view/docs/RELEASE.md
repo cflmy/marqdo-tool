@@ -4,14 +4,14 @@
 发布是维护者的人工批准动作；仓库 CI 只验证候选并通知根对账，不自动 tag、
 不自动上传、不自动发布。
 
-## 0. Current baseline (2026-12-09)
+## 0. Current baseline (2026-12-12)
 
-Current beta: `marqdo-view 3.1.1-beta.1` against CLI `3.1.1-beta.2`, consuming
+Current beta: `marqdo-view 3.1.1-beta.3` against CLI `3.1.1-beta.2`, consuming
 the versionless `marqdo.analysis` and `marqdo.observation` contracts and
 declaring `requires.protocols`. Section 1 below records the superseded 0.3.0
 candidate and is historical.
 
-## 1. 历史候选身份（0.3.0 / rc.6；已被 §0 取代）
+## 1. 历史候选身份（0.3.0 / rc.6 与 3.1.1-beta.1；已被 §0 取代）
 
 | 项 | 值 |
 |---|---|
@@ -30,8 +30,8 @@ CLI 身份必须来自固定制品（tag/归档 SHA-256），不能使用浮动 
 ## 2. 版本输出合同
 
 ```sh
-marqdo-view -V        # marqdo-view 0.3.0
-marqdo-view --version # marqdo-view 0.3.0 (source <40-hex commit|dev>)
+marqdo-view -V        # marqdo-view 3.1.1-beta.3
+marqdo-view --version # marqdo-view 3.1.1-beta.3 (source <40-hex commit|dev>)
 ```
 
 `--version` 的长版本由构建期 `MARQDO_BUILD_SOURCE_SHA` 决定：release 构建必须
@@ -44,11 +44,13 @@ marqdo-view --version # marqdo-view 0.3.0 (source <40-hex commit|dev>)
 |---|---|---|
 | Linux x86_64 / glibc ≥ 2.39 | **supported** | `scripts/acceptance.sh` G01–G12 + Rust 测试 + 真实 Chromium/导出/Tool 冷安装；见 `docs/evidence/` 中绑定 CLI SHA 的 manifest |
 | Linux aarch64 | **unsupported** | 无 runner/产物 |
-| macOS arm64 / x86_64 | **UNVERIFIED** | 无原生 runner；浏览器/字体/离线主题未验收 |
-| Windows x86_64 | **unsupported** | 无原生构建/浏览器验收 |
+| macOS arm64 | **build-verified** | GitHub Actions `macos-15` 原生构建、Rust 测试与 cold-install smoke；浏览器/字体/离线主题尚未验收 |
+| Windows x86_64 | **build-verified** | GitHub Actions `windows-2022` 原生构建、lib/bin 测试与 cold-install smoke；完整浏览器验收尚未运行 |
 
 `UNVERIFIED` 不等于支持；只有同 SHA manifest 为 PASS 的平台才可写 supported。
-`.woodpecker/ci.yml` 的 `browser` lane 使用真实 Chromium，不能以 mock 替代。
+GitHub Actions 的 candidate/release run 使用真实 Chromium；浏览器结果不能以 mock 替代。
+Windows x86_64 与 macOS arm64 资产由 GitHub Actions 原生 runner 构建并通过平台 cold-install smoke，
+按发行政策记为 `build-verified`，不进入 `supported` 或普通用户推荐范围。
 
 ## 4. 发布资产合同
 
@@ -66,13 +68,14 @@ marqdo-view --version # marqdo-view 0.3.0 (source <40-hex commit|dev>)
 
 ## 5. 同一 SHA 门禁与发布流程
 
-1. 候选提交通过 `.woodpecker/ci.yml` 的 `build-acceptance` 与 `browser` lane，并由
-   `scripts/acceptance.sh` 生成绑定 CLI SHA 的 G01–G12 manifest。
+1. 候选提交通过 GitHub Actions `candidate`（`component-ci`）与真实 Chromium 浏览器验收，并由
+   `scripts/acceptance.sh` 生成绑定 CLI SHA 的 G01–G12 manifest；同 SHA 的 run/job 是唯一 CI 证据。
 2. MQDH 用固定 View Release（tag + 资产 SHA-256）完成阅读桥/静态导出，记录
    View SHA + MQDH SHA；本地临时构建不计入。
-3. 维护者批准后按 `v<version>` 打 tag、上传资产；`.woodpecker/release.yml` 只通知
-   根 reconcile（无发布密钥）。
-4. 发布后回读资产并校验 SHA-256、`--version` 长版本与 tag 提交一致。
+3. 维护者批准后由公共 `marqdo-tool` 的 `release.yml` 在受保护 environment 按
+   `view-v<version>` 打 tag、上传资产并匿名回读；Gitee 由 `mirror.yml` 镜像同一 tag 与原始字节。
+4. 发布后匿名回读资产并校验 size/SHA-256、`--version` 长版本与 tag 提交一致；
+   发布事实与真实 run/job 记录在该版本 Release 与内部工单，不手工改写公共投影。
 
 ## 6. MQDH 消费合同
 
@@ -85,8 +88,9 @@ marqdo-view --version # marqdo-view 0.3.0 (source <40-hex commit|dev>)
 
 ## 7. 已知问题 / 未验证
 
-- 正式 Release/tag 尚未创建（需维护者批准）；本文件是发布合同，不是发布声明。
+- 正式 Release/tag 由维护者在冻结 SHA 上批准；发布事实以 GitHub Release、
+  `release-identity.txt` 与匿名回读证据为准。本文件是发布合同，不是发布声明。
 - MQDH 同候选集成复验与评审分：未执行（消费者仓负责）。
-- macOS/Windows：UNVERIFIED/unsupported。
-- 真实浏览器 Playwright 验收只在具备该镜像的环境执行；本环境未运行则必须
-  `UNVERIFIED`，不得用 Rust 测试冒充。
+- macOS arm64 / Windows x86_64：`build-verified`，不声明 `supported`，不进入普通用户推荐。
+- 真实浏览器 Playwright 验收在当前候选的 Chromium 环境执行；未运行的平台或门禁
+  必须保持 `UNVERIFIED`，不得用 Rust 测试冒充。

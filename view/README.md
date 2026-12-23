@@ -1,8 +1,8 @@
 # marqdo-view
 
-当前发行线：**`marqdo-view 3.1.1-beta.1`**，冻结 CLI `3.1.1-beta.2`，消费无版本 `marqdo.analysis` / `marqdo.observation`。
+当前发行线：**`marqdo-view 3.1.1-beta.3`**，冻结 CLI `3.1.1-beta.2`，消费无版本 `marqdo.analysis` / `marqdo.observation`。
 
-Marqdo View（`3.1.1-beta.1`）是一个独立的可执行文档阅读器：以**原始 Markdown 为阅读主体**，
+Marqdo View（`3.1.1-beta.3`）是一个独立的可执行文档阅读器：以**原始 Markdown 为阅读主体**，
 把冻结 `marqdo` CLI 的当前公开契约——无版本 `marqdo.analysis`（ADR-0077）与
 marqdo.observation——附着回原文，而不是把文档翻译成另一套语言。
 
@@ -15,14 +15,14 @@ marqdo.observation——附着回原文，而不是把文档翻译成另一套�
 - 冻结 CLI 合同审计：[`docs/audits/protocol-contract-0002.md`](docs/audits/protocol-contract-0002.md)
 - 兼容性：[`COMPATIBILITY.md`](COMPATIBILITY.md) / 变更：[`CHANGELOG.md`](CHANGELOG.md)
 
-> 当前冻结 CLI 为 `3.1.1-beta.2`：`3.1.1-beta.1` 的 View 只消费无版本的
+> 当前冻结 CLI 为 `3.1.1-beta.2`：`3.1.1-beta.3` 的 View 只消费无版本的
 > `marqdo.analysis` / `marqdo.observation`（ADR-0077）。静态语义只有一个来源
 > `check --emit`（含精确 source、Markdown AST、heading 作用域、anchors 与状态化
 > references）；运行事实只有一条 `marqdo.observation` 事件序列
 > （`run`/`call --output jsonl`，原子快照 `--observation-file`）。旧格式显式拒绝，
 > 没有兼容分支、迁移器或运行时探测。
 
-## 能力（3.1.1-beta.1 实现范围）
+## 能力（3.1.1-beta.3 实现范围）
 
 > 下表的“实现”表示当前代码路径按当前无版本契约实现；`PASS/FAIL/UNVERIFIED` 的机器
 > 验收结论只以 `docs/evidence/` 中绑定 CLI 源码 SHA 的
@@ -38,7 +38,7 @@ marqdo.observation——附着回原文，而不是把文档翻译成另一套�
 | 显式确认后单次运行/调用；Observation v1 事件经 View SSE 转发/摘要 | 实现（单任务、取消、断线重放） |
 | 只读静态导出、宿主嵌入、已有运行快照 | 同一渲染器和主题，支持 `file://` 离线阅读 |
 | 原位函数调用与审计 | 参数来自 Analysis 签名。CLI 处理声明默认值。`project` 文件 glob 需二次确认 |
-| ValueWire 返回值与观察 | 展示精确整数、有界容器和惰性代码、公式。View 默认不请求变量或实际参数值 |
+| ValueWire 返回值与观察 | 展示精确整数、有界容器和惰性代码、公式。执行计划可为本次运行选择要观察的参数名和变量名 |
 | 知识“已证明” / Prove / Lint / 调试器 | 非目标/等待独立协议 |
 
 不变量：
@@ -102,6 +102,16 @@ CLI 子进程；状态与结果通过 SSE 推送，可取消，断线可重放�
 运行结束后可在函数位置查看返回值和审计信息。审计区列出提交的参数表达式、确认的调用计划和真实 Observation 标识。
 更改草稿会标记上次结果待更新，重新计算仍需确认。可从同页的函数表单重新查看最近的结果。View 只保留有界临时记录，
 刷新页面后不会恢复旧运行。源码及依赖身份变化后，须重新确认，旧结果不能作为当前源码的证据。
+
+宽屏用曲线把可执行位置连到侧注，窄屏在原位置显示注释。运行后用函数标题下的「调用记录」切换实例，
+或从调用位置直接跳转。同一位置多次求值时，可以逐条查看分支结果和循环决定。
+文档链接也带有可点击的目的地侧注。宽屏下，同页连线继续延伸到目标标题，跨文档和外链的连线指向显示目标路径或网址的卡片。
+窄屏用短引线连接原文和目的地。
+观察值默认关闭。在执行计划展开「本次采集参数或变量的值」，按文稿填写确切名称，每行一项。
+文本值需要另外勾选。内部调用的返回事件提供返回类型，顶层执行终态提供实际返回值。
+
+配送演示使用三笔订单展示三条分支。打开 `marqdo view examples/order-delivery` 后点击「运行」。
+选择观察参数 `subtotal`、`pickup` 和变量 `shipping`，确认执行后，在 `quote` 标题旁切换三次调用。
 
 ## 架构（强制约束）
 
@@ -219,7 +229,7 @@ MARQDO_BIN=... VIEW_BIN=... python3 scripts/test-complete-reader.py
   `strict.unsupported_grant`），View 不伪装、不回退到 `project`。
 - `project` 不是 OS 沙箱；View 不继承 `marqdo.yaml` 的 capability 请求。
 - 变量/参数值：协议支持显式选择（`--observe-variable`/`--observe-parameter`，
-  Text 需 `--observe-text-values`），但 3.1.1-beta.1 的 View **默认不请求、不展示**；
+  Text 需 `--observe-text-values`），但 3.1.1-beta.3 的 View **默认不请求、不展示**；
   内存/资源/句柄永不发布。
 - `not_loaded` 引用只表示当前 catalog 未核验，不是断链；需要 `check --refs`
   才能核验普通本地链接，且 `--refs` 的字节摘要不能用于运行绑定。

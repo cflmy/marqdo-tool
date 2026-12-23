@@ -130,7 +130,8 @@ fn semantic_annotations_come_from_analysis_and_are_unique() {
     assert!(html.contains("data-statement-kind=\"branch\""));
     assert!(html.contains("data-statement-kind=\"assign\""));
     assert!(html.contains("mq-mode-badge"));
-    assert!(html.contains("EXEC"));
+    assert!(html.contains("data-mode=\"exec\">执行</span>"));
+    assert!(html.contains("data-mode=\"knowledge\">知识</span>"));
     assert!(html.contains("params(n: Int)"));
     let ids = heading_ids(&html);
     let mut deduped = ids.clone();
@@ -303,5 +304,238 @@ fn headings_use_heading_span_while_sections_use_the_complete_span() {
     assert!(
         html.contains(&format!("id=\"{expected}\"")),
         "{expected} missing"
+    );
+}
+
+#[test]
+fn multi_module_renders_import_chip_and_nested_member_call_side_note() {
+    let helper_source = "## @exec circle\n`return 1`\n";
+    let helper_len = helper_source.len() as u64;
+    let helper_heading_end = "## @exec circle".len() as u64;
+    let helper_module_id = "root:fixture@0.1.0::helper.mq.md";
+    let helper_fn_id = format!("{helper_module_id}::Geometry.circle");
+    let helper_unit_id = format!("{helper_module_id}#circle");
+
+    let index_source = "## @exec main\n\n`b = helper.Geometry.circle()`\n";
+    let index_len = index_source.len() as u64;
+    let index_heading_end = "## @exec main".len() as u64;
+    let call_start = index_source.find("helper.Geometry.circle()").unwrap() as u64;
+    let call_end = call_start + "helper.Geometry.circle()".len() as u64;
+    let stmt_start = index_source.find("b = helper.Geometry.circle()").unwrap() as u64;
+    let stmt_end = stmt_start + "b = helper.Geometry.circle()".len() as u64;
+    let index_module_id = "root:fixture@0.1.0::index.mq.md";
+    let index_fn_id = format!("{index_module_id}::main");
+    let index_unit_id = format!("{index_module_id}#main");
+
+    let analysis = serde_json::json!({
+        "schema": "marqdo.analysis",
+        "producer": {
+            "name": "marqdo",
+            "version": "3.1.1-beta.2",
+            "markdown_profile": "marqdo.md.v1"
+        },
+        "project": {
+            "root_id": "root:fixture@0.1.0",
+            "identity_kind": "manifest",
+            "entry_module_id": index_module_id,
+            "lock_digest": "",
+            "manifest_digest": "",
+            "stdlib": null,
+            "extensions": []
+        },
+        "modules": [
+            {
+                "id": helper_module_id,
+                "package_instance_id": "root:fixture@0.1.0",
+                "relative_path": "helper.mq.md",
+                "source_digest": marqdo_view::reader::source::sha256_hex(helper_source.as_bytes()),
+                "source": helper_source,
+                "document": {
+                    "kind": "document",
+                    "span": {"start": 0, "end": helper_len},
+                    "children": []
+                },
+                "units": [
+                    {
+                        "id": format!("{helper_module_id}#"),
+                        "path": [],
+                        "parent_id": null,
+                        "kind": "root",
+                        "name": "",
+                        "level": 0,
+                        "mode": "knowledge",
+                        "mode_origin": "default",
+                        "mode_source_unit_id": format!("{helper_module_id}#"),
+                        "heading_span": null,
+                        "span": {"start": 0, "end": helper_len},
+                        "function": null
+                    },
+                    {
+                        "id": helper_unit_id,
+                        "path": ["circle"],
+                        "parent_id": format!("{helper_module_id}#"),
+                        "kind": "function",
+                        "name": "circle",
+                        "level": 2,
+                        "mode": "exec",
+                        "mode_origin": "explicit",
+                        "mode_source_unit_id": helper_unit_id,
+                        "heading_span": {"start": 0, "end": helper_heading_end},
+                        "span": {"start": 0, "end": helper_len},
+                        "function": helper_fn_id
+                    }
+                ],
+                "anchors": [],
+                "functions": [
+                    {
+                        "id": helper_fn_id,
+                        "unit_id": helper_unit_id,
+                        "local_name": "circle",
+                        "namespace": "Geometry",
+                        "span": {"start": 0, "end": helper_len},
+                        "heading_span": {"start": 0, "end": helper_heading_end},
+                        "signature": {"kind": "explicit", "params": []},
+                        "effects": ["unknown"],
+                        "body": []
+                    }
+                ],
+                "imports": [],
+                "references": [],
+                "calls": [],
+                "resources": []
+            },
+            {
+                "id": index_module_id,
+                "package_instance_id": "root:fixture@0.1.0",
+                "relative_path": "index.mq.md",
+                "source_digest": marqdo_view::reader::source::sha256_hex(index_source.as_bytes()),
+                "source": index_source,
+                "document": {
+                    "kind": "document",
+                    "span": {"start": 0, "end": index_len},
+                    "children": []
+                },
+                "units": [
+                    {
+                        "id": format!("{index_module_id}#"),
+                        "path": [],
+                        "parent_id": null,
+                        "kind": "root",
+                        "name": "",
+                        "level": 0,
+                        "mode": "knowledge",
+                        "mode_origin": "default",
+                        "mode_source_unit_id": format!("{index_module_id}#"),
+                        "heading_span": null,
+                        "span": {"start": 0, "end": index_len},
+                        "function": null
+                    },
+                    {
+                        "id": index_unit_id,
+                        "path": ["main"],
+                        "parent_id": format!("{index_module_id}#"),
+                        "kind": "function",
+                        "name": "main",
+                        "level": 2,
+                        "mode": "exec",
+                        "mode_origin": "explicit",
+                        "mode_source_unit_id": index_unit_id,
+                        "heading_span": {"start": 0, "end": index_heading_end},
+                        "span": {"start": 0, "end": index_len},
+                        "function": index_fn_id
+                    }
+                ],
+                "anchors": [],
+                "functions": [
+                    {
+                        "id": index_fn_id,
+                        "unit_id": index_unit_id,
+                        "local_name": "main",
+                        "namespace": null,
+                        "span": {"start": 0, "end": index_len},
+                        "heading_span": {"start": 0, "end": index_heading_end},
+                        "signature": {"kind": "explicit", "params": []},
+                        "effects": ["unknown"],
+                        "body": [
+                            {
+                                "kind": "assign",
+                                "target": "b",
+                                "span": {"start": stmt_start, "end": stmt_end},
+                                "value": {
+                                    "kind": "literal",
+                                    "type": "int",
+                                    "value": "0",
+                                    "span": {"start": call_start, "end": call_end}
+                                }
+                            }
+                        ]
+                    }
+                ],
+                "imports": [
+                    {
+                        "alias": "helper",
+                        "target": "./helper.mq.md",
+                        "resolved": helper_module_id,
+                        "span": {"start": 0, "end": 1}
+                    }
+                ],
+                "references": [],
+                "calls": [
+                    {
+                        "function": index_fn_id,
+                        "span": {"start": call_start, "end": call_end},
+                        "callee": {
+                            "kind": "member",
+                            "base": {
+                                "kind": "member",
+                                "base": {"kind": "ident", "name": "helper"},
+                                "field": "Geometry"
+                            },
+                            "field": "circle"
+                        },
+                        "state": "function",
+                        "target": helper_fn_id,
+                        "target_kind": "function",
+                        "target_owner": null,
+                        "reason": null
+                    }
+                ],
+                "resources": []
+            }
+        ],
+        "diagnostics": []
+    });
+
+    let verified =
+        analysis_v3::verify_analysis(analysis.to_string().as_bytes(), "index.mq.md", None)
+            .expect("multi-module analysis verifies");
+    let entry_path = SafeRelativePath::parse("index.mq.md").unwrap();
+    let document = DocumentModel::parse(
+        verified.projection.source.clone(),
+        DocumentIdentity::placeholder(&entry_path),
+    );
+    let model = build(BuildInput {
+        document,
+        analysis: Some(&verified),
+        status: SourceStatus::StaticOk,
+        status_note: None,
+        diagnostics: Vec::new(),
+        navigation: Navigation {
+            site_title: "Marqdo".to_string(),
+            documents: vec![entry_path.clone()],
+            active: Some(entry_path),
+            welcome: false,
+        },
+        core_version: Some("3.1.1-beta.2".to_string()),
+        run: None,
+    });
+    let html = render_live(&model);
+    assert!(
+        html.contains("helper → ./helper.mq.md"),
+        "missing import chip in rendered HTML"
+    );
+    assert!(
+        html.contains("调用 helper.Geometry.circle"),
+        "missing nested member call side note in rendered HTML"
     );
 }

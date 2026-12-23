@@ -2,7 +2,7 @@
 
 ## Current baseline (2026-12-09)
 
-View `3.1.1-beta.1` consumes CLI `3.1.1-beta.2` with the versionless
+View `3.1.1-beta.3` consumes CLI `3.1.1-beta.2` with the versionless
 `marqdo.analysis` and `marqdo.observation` identities (ADR-0077). It declares
 `requires.protocols` in `tool.json`; there is no `schema_version`,
 `api_revision`, `generation` or `MARQDO_API_REVISION`（无版本成员）. The sections below
@@ -12,7 +12,7 @@ describe the superseded 0.3.0 / rc.6 line and remain for audit only.
 
 | 轴 | 本 View 值 | 说明 |
 |---|---|---|
-| View 产品版本（历史） | `0.3.0` → 当前 `3.1.1-beta.1` | 独立 SemVer，与 CLI 不共用 |
+| View 产品版本（历史） | `0.3.0` → 当前 `3.1.1-beta.3` | 独立 SemVer，与 CLI 不共用 |
 | `marqdo` 产品范围 | `>=3.1.1-beta.2,<4.0.0` | 当前无版本协议基线；旧 rc 制品被拒绝 |
 | CLI Tool | `marqdo.cli-tool` | `tool.json`：`requires.protocols`，无版本成员 |
 | Analysis | `marqdo.analysis` | 无版本；含 source/document/units/anchors/functions/calls/resources/diagnostics |

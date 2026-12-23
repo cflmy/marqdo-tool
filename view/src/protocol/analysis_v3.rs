@@ -177,6 +177,13 @@ pub struct SemanticArm {
     pub body: Vec<SemanticStatement>,
 }
 
+impl SemanticStatement {
+    pub fn annotation_spans(&self) -> impl Iterator<Item = (SourceSpan, Option<SourceSpan>)> + '_ {
+        std::iter::once((self.span, self.condition_span))
+            .chain(self.arms.iter().map(|arm| (arm.span, arm.condition_span)))
+    }
+}
+
 impl SemanticFunction {
     /// Depth-first statement walk in source order.
     pub fn flattened_statements(&self) -> Vec<&SemanticStatement> {
@@ -529,19 +536,27 @@ impl SemanticProjection {
         out
     }
 
-    /// The innermost statement whose span is contained in `inline_span`.
+    /// The innermost executable carrier contained in `inline_span`, including
+    /// each independently evaluated branch arm.
     pub fn statement_for_inline(
         &self,
         inline_span: SourceSpan,
-    ) -> Option<(&SemanticFunction, &SemanticStatement)> {
-        self.all_statements()
-            .into_iter()
-            .filter(|(_, statement)| {
-                statement.span.start >= inline_span.start
-                    && statement.span.end <= inline_span.end
-                    && !statement.span.is_empty()
+    ) -> Option<(&SemanticFunction, &SemanticStatement, SourceSpan)> {
+        self.functions
+            .iter()
+            .filter(|function| function.span.contains(inline_span))
+            .flat_map(|function| {
+                function
+                    .flattened_statements()
+                    .into_iter()
+                    .flat_map(move |statement| {
+                        statement
+                            .annotation_spans()
+                            .map(move |(site, _)| (function, statement, site))
+                    })
             })
-            .max_by_key(|(_, statement)| statement.span.start)
+            .filter(|(_, _, site)| inline_span.contains(*site) && !site.is_empty())
+            .max_by_key(|(_, _, site)| site.start)
     }
 
     pub fn resource_for_span(&self, span: SourceSpan) -> Option<&StaticResource> {
@@ -998,6 +1013,8 @@ pub fn verify_analysis(
     // Modules are sorted by canonical id and ids are unique.
     let mut previous: Option<&str> = None;
     let mut module_ids = HashSet::new();
+    let mut loaded_function_ids = HashSet::new();
+    let mut module_unit_ids: HashMap<&str, HashSet<&str>> = HashMap::new();
     for module in &raw.modules {
         if let Some(prev) = previous {
             if prev >= module.id.as_str() {
@@ -1038,16 +1055,42 @@ pub fn verify_analysis(
                 ),
             });
         }
-        if !module
-            .id
-            .starts_with(&format!("{}::", module.package_instance_id))
-        {
+        let module_prefix = format!("{}::", module.package_instance_id);
+        if !module.id.starts_with(&module_prefix) {
             return Err(ViewError::AnalysisFailed {
                 detail: format!(
                     "Analysis module id {:?} is not scoped by package instance {:?}",
                     module.id, module.package_instance_id
                 ),
             });
+        }
+        let mut units = HashSet::with_capacity(module.units.len());
+        for unit in &module.units {
+            if !units.insert(unit.id.as_str()) {
+                return Err(ViewError::AnalysisFailed {
+                    detail: format!(
+                        "duplicate Analysis unit id {:?} in module {:?}",
+                        unit.id, module.id
+                    ),
+                });
+            }
+        }
+        module_unit_ids.insert(module.id.as_str(), units);
+        let function_prefix = format!("{}::", module.id);
+        for function in &module.functions {
+            if function.id.is_empty() || !function.id.starts_with(&function_prefix) {
+                return Err(ViewError::AnalysisFailed {
+                    detail: format!(
+                        "Analysis function id {:?} is not scoped by module {:?}",
+                        function.id, module.id
+                    ),
+                });
+            }
+            if !loaded_function_ids.insert(function.id.as_str()) {
+                return Err(ViewError::AnalysisFailed {
+                    detail: format!("duplicate Analysis function id {:?}", function.id),
+                });
+            }
         }
     }
     let mut modules: Vec<ModuleSummary> = raw
@@ -1100,8 +1143,14 @@ pub fn verify_analysis(
     let anchors = convert_anchors(entry)?;
     let functions = convert_functions(entry, &source_index, source_bytes)?;
     let imports = convert_imports(entry, &module_ids)?;
-    let references = convert_references(entry, &module_ids)?;
-    let calls = convert_calls(entry, &functions, &unit_ids(entry))?;
+    let references = convert_references(entry, &module_ids, &module_unit_ids)?;
+    let calls = convert_calls(
+        entry,
+        &functions,
+        &loaded_function_ids,
+        &source_index,
+        source_bytes,
+    )?;
     let resources = convert_resources(entry, &source_index, source_bytes, &document)?;
     let diagnostics = convert_diagnostics(entry, &raw.diagnostics, &source_index, source_bytes)?;
 
@@ -1746,10 +1795,6 @@ fn validate_unit_tree(units: &[SemanticUnit]) -> ViewResult<()> {
     Ok(())
 }
 
-fn unit_ids(module: &RawModule) -> HashSet<String> {
-    module.units.iter().map(|unit| unit.id.clone()).collect()
-}
-
 fn convert_anchors(module: &RawModule) -> ViewResult<Vec<Anchor>> {
     let mut anchors = Vec::with_capacity(module.anchors.len());
     let units: HashSet<&str> = module.units.iter().map(|unit| unit.id.as_str()).collect();
@@ -2382,6 +2427,7 @@ fn convert_imports(
 fn convert_references(
     module: &RawModule,
     module_ids: &HashSet<&str>,
+    module_unit_ids: &HashMap<&str, HashSet<&str>>,
 ) -> ViewResult<Vec<StaticReference>> {
     let unit_ids: HashSet<&str> = module.units.iter().map(|unit| unit.id.as_str()).collect();
     let mut references = Vec::with_capacity(module.references.len());
@@ -2428,72 +2474,63 @@ fn convert_references(
         let fragment = opt_string("reference.fragment", &raw.fragment)?;
         let span = raw.span.to_span();
         match state {
-            ReferenceState::Resolved => {
-                match target_kind {
-                    Some(ReferenceTargetKind::Module) => {
-                        let target =
-                            target_module
-                                .as_deref()
-                                .ok_or_else(|| ViewError::AnalysisFailed {
-                                    detail:
-                                        "Analysis resolved module reference has no target_module"
-                                            .to_string(),
-                                })?;
-                        if !module_ids.contains(target) {
+            ReferenceState::Resolved => match target_kind {
+                Some(ReferenceTargetKind::Module) => {
+                    let target =
+                        target_module
+                            .as_deref()
+                            .ok_or_else(|| ViewError::AnalysisFailed {
+                                detail: "Analysis resolved module reference has no target_module"
+                                    .to_string(),
+                            })?;
+                    if !module_ids.contains(target) {
+                        return Err(ViewError::AnalysisFailed {
+                            detail: format!(
+                                "Analysis resolved reference names unknown module {target:?}"
+                            ),
+                        });
+                    }
+                    if fragment.is_some() && target_unit.is_none() {
+                        return Err(ViewError::AnalysisFailed {
+                            detail:
+                                "Analysis resolved reference with a fragment has no target_unit"
+                                    .to_string(),
+                        });
+                    }
+                    if let Some(unit) = &target_unit {
+                        let exists = module_unit_ids
+                            .get(target)
+                            .is_some_and(|units| units.contains(unit.as_str()));
+                        if !exists {
                             return Err(ViewError::AnalysisFailed {
                                 detail: format!(
-                                    "Analysis resolved reference names unknown module {target:?}"
+                                    "Analysis resolved reference target_unit {unit:?} is unknown"
                                 ),
                             });
                         }
-                        if fragment.is_some() && target_unit.is_none() {
-                            return Err(ViewError::AnalysisFailed {
-                                detail:
-                                    "Analysis resolved reference with a fragment has no target_unit"
-                                        .to_string(),
-                            });
-                        }
-                        if let Some(unit) = &target_unit {
-                            if !unit_ids.contains(unit.as_str()) {
-                                // The target unit may belong to another loaded module.
-                                let mut found = false;
-                                if let Some(target) = &target_module {
-                                    if target != &module.id {
-                                        found = true; // validated through module existence
-                                    }
-                                }
-                                if !found {
-                                    return Err(ViewError::AnalysisFailed {
-                                        detail: format!(
-                                            "Analysis resolved reference target_unit {unit:?} is unknown"
-                                        ),
-                                    });
-                                }
-                            }
-                        }
-                        if fragment.is_none() && target_unit.is_some() {
-                            return Err(ViewError::AnalysisFailed {
+                    }
+                    if fragment.is_none() && target_unit.is_some() {
+                        return Err(ViewError::AnalysisFailed {
                                 detail: "Analysis resolved reference without a fragment must have target_unit null"
                                     .to_string(),
                             });
-                        }
-                    }
-                    Some(ReferenceTargetKind::File) => {
-                        if fragment.is_some() {
-                            return Err(ViewError::AnalysisFailed {
-                                detail: "Analysis resolved file reference must not have a fragment"
-                                    .to_string(),
-                            });
-                        }
-                    }
-                    None => {
-                        return Err(ViewError::AnalysisFailed {
-                            detail: "Analysis resolved reference needs target_kind module/file"
-                                .to_string(),
-                        })
                     }
                 }
-            }
+                Some(ReferenceTargetKind::File) => {
+                    if fragment.is_some() {
+                        return Err(ViewError::AnalysisFailed {
+                            detail: "Analysis resolved file reference must not have a fragment"
+                                .to_string(),
+                        });
+                    }
+                }
+                None => {
+                    return Err(ViewError::AnalysisFailed {
+                        detail: "Analysis resolved reference needs target_kind module/file"
+                            .to_string(),
+                    })
+                }
+            },
             ReferenceState::Ambiguous => {
                 if raw.candidates.len() < 2 || target_unit.is_some() {
                     return Err(ViewError::AnalysisFailed {
@@ -2553,19 +2590,31 @@ fn validate_references(references: &[StaticReference], units: &[SemanticUnit]) -
 fn convert_calls(
     module: &RawModule,
     functions: &[SemanticFunction],
-    unit_ids: &HashSet<String>,
+    loaded_function_ids: &HashSet<&str>,
+    source_index: &crate::reader::source::SourceIndex,
+    source_bytes: &[u8],
 ) -> ViewResult<Vec<StaticCall>> {
-    let function_ids: HashSet<&str> = functions
+    let entry_function_ids: HashSet<&str> = functions
         .iter()
         .map(|function| function.id.as_str())
         .collect();
+    let mut seen_sites: HashSet<(&str, u64, u64)> = HashSet::with_capacity(module.calls.len());
     let mut calls = Vec::with_capacity(module.calls.len());
     for raw in &module.calls {
-        if !function_ids.contains(raw.function.as_str()) {
+        if !entry_function_ids.contains(raw.function.as_str()) {
             return Err(ViewError::AnalysisFailed {
                 detail: format!(
                     "Analysis call belongs to unknown function {:?}",
                     raw.function
+                ),
+            });
+        }
+        let span = valid_span("call.span", &raw.span, source_index, source_bytes)?;
+        if !seen_sites.insert((raw.function.as_str(), span.start, span.end)) {
+            return Err(ViewError::AnalysisFailed {
+                detail: format!(
+                    "duplicate Analysis call record for {:?} at {}..{}",
+                    raw.function, span.start, span.end
                 ),
             });
         }
@@ -2602,15 +2651,17 @@ fn convert_calls(
         };
         match state {
             CallState::Function => {
-                if target_kind.as_deref() != Some("function") {
+                if target_kind.as_deref() != Some("function") || reason.is_some() {
                     return Err(ViewError::AnalysisFailed {
-                        detail: "Analysis function call must have target_kind function".to_string(),
+                        detail:
+                            "Analysis function call must have target_kind function and null reason"
+                                .to_string(),
                     });
                 }
                 let target = target.as_deref().ok_or_else(|| ViewError::AnalysisFailed {
                     detail: "Analysis function call has no target".to_string(),
                 })?;
-                if !function_ids.contains(target) {
+                if !loaded_function_ids.contains(target) {
                     return Err(ViewError::AnalysisFailed {
                         detail: format!(
                             "Analysis function call target {target:?} is not a loaded function"
@@ -2619,16 +2670,24 @@ fn convert_calls(
                 }
             }
             CallState::Builtin => {
-                if target_kind.as_deref() != Some("builtin") || target.is_none() {
+                if target_kind.as_deref() != Some("builtin") || target.is_none() || reason.is_some()
+                {
                     return Err(ViewError::AnalysisFailed {
-                        detail: "Analysis builtin call must name a builtin target".to_string(),
+                        detail: "Analysis builtin call must name a builtin target and null reason"
+                            .to_string(),
                     });
                 }
             }
             CallState::Plugin => {
-                if target_kind.as_deref() != Some("plugin") || target_owner.is_none() {
+                if target_kind.as_deref() != Some("plugin")
+                    || target.is_none()
+                    || target_owner.is_none()
+                    || reason.is_some()
+                {
                     return Err(ViewError::AnalysisFailed {
-                        detail: "Analysis plugin call must name a plugin target owner".to_string(),
+                        detail:
+                            "Analysis plugin call must name a plugin target, owner and null reason"
+                                .to_string(),
                     });
                 }
             }
@@ -2650,54 +2709,10 @@ fn convert_calls(
                 detail: "Analysis non-plugin call must not carry target_owner".to_string(),
             });
         }
-        // Callee must be a legal static shape.
-        match raw.callee.kind.as_str() {
-            "ident" => {
-                if raw.callee.name.as_deref().is_none_or(str::is_empty) {
-                    return Err(ViewError::AnalysisFailed {
-                        detail: "Analysis ident callee requires a name".to_string(),
-                    });
-                }
-            }
-            "member" => {
-                if raw.callee.field.as_deref().is_none_or(str::is_empty)
-                    || raw.callee.base.is_none()
-                {
-                    return Err(ViewError::AnalysisFailed {
-                        detail: "Analysis member callee requires base/field".to_string(),
-                    });
-                }
-            }
-            "expression" => {
-                if raw.callee.span.is_none() {
-                    return Err(ViewError::AnalysisFailed {
-                        detail: "Analysis expression callee requires a span".to_string(),
-                    });
-                }
-            }
-            other => {
-                return Err(ViewError::AnalysisFailed {
-                    detail: format!("Analysis callee kind {other:?} is unknown"),
-                })
-            }
-        }
-        let callee = match raw.callee.kind.as_str() {
-            "ident" => raw.callee.name.clone().unwrap_or_default(),
-            "member" => format!(
-                "{}.{}",
-                raw.callee
-                    .base
-                    .as_ref()
-                    .and_then(|base| base.name.clone())
-                    .unwrap_or_default(),
-                raw.callee.field.clone().unwrap_or_default()
-            ),
-            _ => "表达式".to_string(),
-        };
-        let _ = unit_ids;
+        let callee = validate_and_format_callee(&raw.callee, source_index, source_bytes, 0)?;
         calls.push(StaticCall {
             function: raw.function.clone(),
-            span: raw.span.to_span(),
+            span,
             callee,
             state,
             target,
@@ -2707,6 +2722,59 @@ fn convert_calls(
         });
     }
     Ok(calls)
+}
+
+fn validate_and_format_callee(
+    raw: &RawCallee,
+    source_index: &crate::reader::source::SourceIndex,
+    source_bytes: &[u8],
+    depth: usize,
+) -> ViewResult<String> {
+    if depth > 64 {
+        return Err(ViewError::AnalysisFailed {
+            detail: "Analysis call callee nesting is too deep".to_string(),
+        });
+    }
+    match raw.kind.as_str() {
+        "ident" => {
+            let name = raw
+                .name
+                .as_deref()
+                .filter(|name| !name.is_empty())
+                .ok_or_else(|| ViewError::AnalysisFailed {
+                    detail: "Analysis ident callee requires a name".to_string(),
+                })?;
+            Ok(name.to_string())
+        }
+        "member" => {
+            let field = raw
+                .field
+                .as_deref()
+                .filter(|field| !field.is_empty())
+                .ok_or_else(|| ViewError::AnalysisFailed {
+                    detail: "Analysis member callee requires base/field".to_string(),
+                })?;
+            let base = raw
+                .base
+                .as_deref()
+                .ok_or_else(|| ViewError::AnalysisFailed {
+                    detail: "Analysis member callee requires base/field".to_string(),
+                })?;
+            let base_label =
+                validate_and_format_callee(base, source_index, source_bytes, depth + 1)?;
+            Ok(format!("{base_label}.{field}"))
+        }
+        "expression" => {
+            let span = raw.span.as_ref().ok_or_else(|| ViewError::AnalysisFailed {
+                detail: "Analysis expression callee requires a span".to_string(),
+            })?;
+            valid_span("call.callee.span", span, source_index, source_bytes)?;
+            Ok("表达式".to_string())
+        }
+        other => Err(ViewError::AnalysisFailed {
+            detail: format!("Analysis callee kind {other:?} is unknown"),
+        }),
+    }
 }
 
 fn convert_resources(

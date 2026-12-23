@@ -17,6 +17,119 @@
     return Array.prototype.slice.call((root || document).querySelectorAll(selector));
   }
 
+  var article = $("#mq-document");
+  var svgNamespace = "http://www.w3.org/2000/svg";
+  var connectorLayer = null;
+  var layoutRequest = 0;
+
+  function svgElement(tag, attributes) {
+    var node = document.createElementNS(svgNamespace, tag);
+    Object.keys(attributes).forEach(function (name) { node.setAttribute(name, attributes[name]); });
+    return node;
+  }
+
+  function layoutSideNotes() {
+    layoutRequest = 0;
+    if (connectorLayer) connectorLayer.replaceChildren();
+    var sites = $$(".mq-execution-site, .mq-reference-site", article);
+    sites.forEach(function (site) { delete site.dataset.noteRail; });
+    if (reader.dataset.mode !== "document" || reader.dataset.embedded === "true" ||
+        reader.dataset.annotations === "off" || !matchMedia("screen and (min-width: 1220px)").matches) return;
+
+    var bounds = article.getBoundingClientRect();
+    var railWidth = Math.min(174, Math.floor(Math.min(bounds.left, document.documentElement.clientWidth - bounds.right) - 50));
+    if (railWidth < 124) return;
+    if (!connectorLayer) {
+      connectorLayer = svgElement("svg", { "class": "mq-execution-connectors", "aria-hidden": "true", focusable: "false" });
+      article.append(connectorLayer);
+    }
+    var bottom = { left: 0, right: 0 };
+    var notes = sites.map(function (site) {
+      var note = $(".mq-side-note", site);
+      if (!note || site.closest(".mq-table-wrap, h1, h2, h3, h4, h5, h6") ||
+          (!note.classList.contains("mq-run-chip") &&
+            (note.dataset.staticNote !== "true" || site.dataset.invocationSelected))) return null;
+      site.dataset.noteRail = "right";
+      note.style.setProperty("--mq-rail-width", railWidth + "px");
+      return { site: site, note: note, source: $("[data-execution-source], .mq-reference-source", site) };
+    }).filter(Boolean);
+
+    notes.forEach(function (item) {
+      var rects = item.source.getClientRects();
+      if (!rects.length) { delete item.site.dataset.noteRail; return; }
+      var preferLeft = rects[0].left - bounds.left < bounds.right - rects[rects.length - 1].right;
+      var sides = preferLeft ? ["left", "right"] : ["right", "left"];
+      var height = item.note.offsetHeight;
+      var fit = sides.some(function (side) {
+        var left = side === "left";
+        var rect = rects[left ? 0 : rects.length - 1];
+        var y = rect.bottom - bounds.top + 3;
+        var top = Math.max(0, y - 19, bottom[side]);
+        if (top > y + 46 || top + height > article.offsetHeight + 12) return false;
+        var distance = left ? rect.left - bounds.left : bounds.right - rect.right;
+        if (side !== sides[0] && item.site.classList.contains("mq-execution-site") &&
+            distance > bounds.width * 0.66) return false;
+        item.site.dataset.noteRail = side;
+        item.note.style.setProperty("--mq-note-top", top + "px");
+        bottom[side] = top + height + 11;
+        return true;
+      });
+      if (!fit) delete item.site.dataset.noteRail;
+    });
+    // Inline fallbacks can reflow a wrapped paragraph. Draw from the final geometry.
+    notes.forEach(function (item) {
+      if (!item.site.dataset.noteRail) return;
+      var left = item.site.dataset.noteRail === "left";
+      var rects = item.source.getClientRects();
+      var source = rects[left ? 0 : rects.length - 1];
+      if (!source) return;
+      var box = item.note.getBoundingClientRect();
+      var x = (left ? source.left : source.right) - bounds.left;
+      var y = source.bottom - bounds.top + 3;
+      var dir = left ? -1 : 1;
+      var edge = left ? -8 : bounds.width + 8;
+      var end = (left ? box.right : box.left) - bounds.left - dir * 6;
+      var tip = box.top - bounds.top + 16;
+      var group = svgElement("g", { "data-connector-for": item.site.dataset.sourceId,
+        "data-observed": item.note.classList.contains("mq-run-chip") });
+      if (item.note.classList.contains("mq-reference-note")) group.classList.add("mq-reference-connector");
+      var path = "M " + x + " " + y + " C " + (x + dir * 14) + " " + (y + 8) + " " +
+        (edge - dir * 12) + " " + (y + 7) + " " + edge + " " + (y + 4) + " S " +
+        (end - dir * 14) + " " + tip + " " + end + " " + tip;
+      group.append(svgElement("path", { d: path }), svgElement("circle", { cx: x, cy: y, r: 2 }),
+        svgElement("circle", { cx: end, cy: tip, r: 2 }));
+      drawReferenceRoute(group, item.site.dataset.referenceTarget, bounds, box, dir, tip);
+      connectorLayer.appendChild(group);
+    });
+  }
+
+  function drawReferenceRoute(group, anchor, bounds, box, dir, tip) {
+    var heading = anchor && document.getElementById(anchor);
+    if (heading && heading.classList.contains("mq-heading-anchor")) heading = heading.nextElementSibling;
+    if (!heading || !article.contains(heading) || !heading.matches("h1, h2, h3, h4, h5, h6")) return;
+    var text = document.createRange();
+    text.selectNodeContents(heading);
+    var label = text.getBoundingClientRect();
+    var x = (dir < 0 ? label.left - 6 : label.right + 6) - bounds.left;
+    var y = label.top - bounds.top + Math.min(17, label.height / 2);
+    // Keep this route outside the cards so it stays distinct from adjacent link curves.
+    var outerEdge = dir < 0 ? box.left : box.right;
+    var room = dir < 0 ? outerEdge : document.documentElement.clientWidth - outerEdge;
+    var end = outerEdge - bounds.left + dir * 4;
+    var gutter = end + dir * Math.min(12, Math.max(2, room - 7));
+    var bend = Math.sign(y - tip) * Math.min(12, Math.abs(y - tip) / 2);
+    var path = "M " + end + " " + tip + " Q " + gutter + " " + tip + " " + gutter + " " + (tip + bend) +
+      " L " + gutter + " " + (y - bend) + " Q " + gutter + " " + y + " " + end + " " + y + " L " + x + " " + y;
+    group.dataset.referenceTarget = anchor;
+    group.append(svgElement("path", { "class": "mq-reference-route", d: path }),
+      svgElement("circle", { cx: end, cy: tip, r: 2 }),
+      svgElement("circle", { "class": "mq-reference-end", cx: x, cy: y, r: 2.7 }));
+  }
+
+  function scheduleSideNotes() {
+    if (!layoutRequest && article) layoutRequest = requestAnimationFrame(layoutSideNotes);
+  }
+
   var toastTimer = null;
   function toast(message) {
     var el = $("#mq-toast");
@@ -70,6 +183,7 @@
     } catch (error) {
       /* history is optional */
     }
+    scheduleSideNotes();
   }
 
   function gotoAnchor(target) {
@@ -209,6 +323,7 @@
   function toggleAnnotationVisibility() {
     var off = reader.dataset.annotations === "off";
     reader.dataset.annotations = off ? "on" : "off";
+    scheduleSideNotes();
     toast(off ? "已显示语义标注" : "已隐藏语义标注");
     closeAllDialogs();
   }
@@ -234,6 +349,7 @@
     var current = reader.dataset.size || "normal";
     var next = order[(order.indexOf(current) + 1) % order.length];
     reader.dataset.size = next;
+    scheduleSideNotes();
     toast("正文字号：" + (next === "large" ? "大" : next === "small" ? "小" : "标准"));
   }
 
@@ -290,9 +406,8 @@
         break;
       case "unsupported":
         showUnsupported(
-          "变量快照 / 内存检查 / 调试器 / 证明状态",
-          "Observation v1 支持显式请求 --observe-variable / --observe-parameter，但 View 默认不请求任何变量或参数值；" +
-            "它不提供内存快照、断点或单步通道；知识证明属于独立 Prove 工具。View 绝不猜测这些运行事实。"
+          "内存检查 / 调试器 / 证明状态",
+          "执行计划可以显式选择要观察的参数和变量。知识证明可在 Prove 工具中查看。"
         );
         break;
       case "theme":
@@ -325,6 +440,16 @@
       case "show-function-result":
         showFunctionResult(trigger.closest(".mq-function-interaction"));
         break;
+      case "jump-invocation": {
+        var target = activateFrame(trigger.dataset.frame);
+        if (target) {
+          var source = trigger.dataset.jumpSource && (invocationView.sites.get(target.dataset.invocationFor) || [])
+            .find(function (site) { return site.dataset.sourceIds.split(" ").includes(trigger.dataset.jumpSource); });
+          (source || target).scrollIntoView({ block: "center" });
+          (source ? $("[data-execution-source]", source) : $("select", target)).focus({ preventScroll: true });
+        }
+        break;
+      }
       case "clear-run":
       case "clear":
         clearRun();
@@ -337,7 +462,11 @@
   var activeRun = null;
   var pendingRun = null;
   var runBusy = false;
-  var functionRuns = new Map();
+  var recentRuns = [];
+
+  function previousFunctionRun(functionId) {
+    return recentRuns.find(function (run) { return run.functionId === functionId; });
+  }
 
   function randomId() {
     var bytes = new Uint8Array(16);
@@ -393,6 +522,8 @@
 
   function setRunBusy(busy) {
     runBusy = busy;
+    var history = $("#mq-run-history");
+    if (history) history.disabled = busy;
     var button = document.querySelector('.mq-dock-btn[data-action="run"]');
     if (button) {
       if (busy) {
@@ -437,9 +568,7 @@
     if (traceTitle) traceTitle.textContent = "实时结构观察事件";
     var traceWrap = $("#mq-run-observation-wrap");
     if (traceWrap) traceWrap.hidden = true;
-    $$(".mq-run-chip[data-view-chip]").forEach(function (chip) {
-      chip.remove();
-    });
+    resetInvocationView();
   }
 
   function closeActiveObserver() {
@@ -465,6 +594,14 @@
       .split("\n")
       .map(function (line) { return line.trim(); })
       .filter(function (line) { return line.length > 0; });
+  }
+
+  function selectedObservation() {
+    return {
+      parameters: grantList("mq-observe-parameters"),
+      variables: grantList("mq-observe-variables"),
+      text: $("#mq-observe-text").checked
+    };
   }
 
   function functionPanel(functionId) {
@@ -510,13 +647,17 @@
       : ["marqdo", "call", reader.dataset.document, pendingRun.cliName];
     parts.push("--mode", mode, "--output", "jsonl");
     pendingRun.parameters.forEach(function (param) { parts.push("--arg", param.name + "=" + param.expression); });
+    var observe = selectedObservation();
+    observe.variables.forEach(function (name) { parts.push("--observe-variable", name); });
+    observe.parameters.forEach(function (name) { parts.push("--observe-parameter", name); });
+    if (observe.text) parts.push("--observe-text-values");
     if (mode === "project") {
       grantList("mq-grant-read").forEach(function (glob) { parts.push("--allow-read", glob); });
       grantList("mq-grant-write").forEach(function (glob) { parts.push("--allow-write", glob); });
     }
     preview.textContent = parts.map(function (part) { return /[\s"\\]/.test(part) ? JSON.stringify(part) : part; }).join(" ");
     $("#mq-run-target-mode").textContent = mode;
-    var previous = functionRuns.get(pendingRun.functionId);
+    var previous = previousFunctionRun(pendingRun.functionId);
     var grants = mode === "project" ? { read: grantList("mq-grant-read"), write: grantList("mq-grant-write") } : { read: [], write: [] };
     if (pendingRun.panel) updateApplicability(pendingRun.panel);
     if (previous && (previous.mode !== mode || JSON.stringify(previous.grants) !== JSON.stringify(grants))) {
@@ -602,7 +743,7 @@
   }
 
   function updateApplicability(panel) {
-    var previous = functionRuns.get(panel.dataset.functionFor);
+    var previous = previousFunctionRun(panel.dataset.functionFor);
     $("[data-action=show-function-result]", panel).hidden = !previous;
     if (!previous) { setApplicability(panel, ""); return; }
     var same = false;
@@ -644,6 +785,10 @@
     $("#mq-grant-read").value = "";
     $("#mq-grant-write").value = "";
     $("#mq-run-grants").hidden = true;
+    $("#mq-observe-selection").open = false;
+    $("#mq-observe-parameters").value = "";
+    $("#mq-observe-variables").value = "";
+    $("#mq-observe-text").checked = false;
     updateRunPreview();
     openDialog("mq-dialog-run");
   }
@@ -701,6 +846,7 @@
       analysis_digest: reader.dataset.analysisDigest,
       mode: mode,
       grants: grants,
+      observe: selectedObservation(),
       client_request_id: selection.clientRequestId
     };
     pendingRun = null;
@@ -731,7 +877,7 @@
           setRunStatus("运行未启动（" + result.status + "）：" + reason);
           if (result.status === 409 && result.data && result.data.code === "view.observation_stale") {
             placeRunPanel("");
-            functionRuns.forEach(function (previous) { previous.sourceStale = true; });
+            recentRuns.forEach(function (previous) { previous.sourceStale = true; });
             setApplicability(selection.panel, "文稿或依赖已变化。请刷新后重新确认，旧结果属于历史。");
           }
           toast("运行未启动：" + reason);
@@ -757,6 +903,8 @@
       targetLabel: selection.label,
       functionId: selection.functionId,
       parameters: payload.parameters,
+      selectedFrames: new Map(),
+      observe: payload.observe,
       mode: payload.mode,
       grants: payload.grants,
       terminal: false
@@ -827,13 +975,33 @@
   }
 
   function showFunctionResult(panel) {
-    var previous = panel && functionRuns.get(panel.dataset.functionFor);
+    var previous = panel && previousFunctionRun(panel.dataset.functionFor);
     if (!previous || runBusy) return;
+    showHistoricalRun(previous);
+  }
+
+  function showHistoricalRun(previous) {
     activeRun = previous;
     clearRunOutput();
     placeRunPanel(previous.sourceStale ? "" : previous.functionId);
     updateRunView(previous.terminalEvent, true);
   }
+
+  function renderRunHistory() {
+    var select = $("#mq-run-history");
+    if (!select) return;
+    select.replaceChildren();
+    select.parentElement.hidden = !activeRun || recentRuns.length < 2;
+    if (select.parentElement.hidden) return;
+    recentRuns.forEach(function (run) {
+      var suffix = run.ordinal ? " · 第 " + run.ordinal + " 次" : "";
+      var option = new Option(run.targetLabel + suffix + " · " + stateLabel(run.terminalEvent.state), run.runId);
+      select.add(option);
+    });
+    select.value = activeRun.runId;
+  }
+
+  var runOrdinal = 0;
 
   function updateRunView(data, historical) {
     var panel = runPanel();
@@ -854,34 +1022,33 @@
     if (activeRun) {
       activeRun.terminal = true;
       activeRun.terminalEvent = data;
-      activeRun.exportData = data.result && data.result.export_preview ? data : null;
-      var exportButton = $("#mq-export-result");
-      if (exportButton) exportButton.hidden = !activeRun.exportData;
       if (data.result && data.result.stale) {
         placeRunPanel("");
-        functionRuns.forEach(function (previous) { previous.sourceStale = true; });
+        recentRuns.forEach(function (previous) { previous.sourceStale = true; });
+        activeRun.sourceStale = true;
+      }
+      activeRun.exportData = !activeRun.sourceStale && data.result && data.result.export_preview ? data : null;
+      var exportButton = $("#mq-export-result");
+      if (exportButton) exportButton.hidden = !activeRun.exportData;
+      if (!historical) {
+        activeRun.ordinal = ++runOrdinal;
+        recentRuns.unshift(activeRun);
+        if (recentRuns.length > 8) recentRuns.pop();
+        $$(".mq-function-interaction").filter(function (panel) { return !panel.hidden; }).forEach(updateApplicability);
+      }
+      if (activeRun.sourceStale) {
         setApplicability(functionPanel(activeRun.functionId), "文稿或依赖已变化，当前结果无法绑定。请刷新后重新确认。");
-      } else if (activeRun.functionId && !historical) {
-        functionRuns.delete(activeRun.functionId);
-        functionRuns.set(activeRun.functionId, activeRun);
-        if (functionRuns.size > 8) {
-          var retired = functionRuns.keys().next().value;
-          functionRuns.delete(retired);
-          var retiredPanel = functionPanel(retired);
-          if (retiredPanel) updateApplicability(retiredPanel);
-        }
-        var targetPanel = functionPanel(activeRun.functionId);
-        if (targetPanel) updateApplicability(targetPanel);
       }
     }
     closeActiveObserver();
     setRunBusy(false);
+    renderRunHistory();
     if (data.result) renderRunResult(data.result, data.state, data.error);
     else if (data.error) renderRunResult(null, data.state, data.error);
     if (data.observation_summary) {
       var traceTitle = $("#mq-run-observation-title");
       if (traceTitle && data.observation_summary.status === "verified") traceTitle.textContent = "已验证的 Observation v1 事件";
-      renderTrace(data.observation_summary, historical);
+      renderTrace(data.observation_summary);
     }
     else if (data.result && data.result.observation_status) renderTraceStatus(data.result.observation_status);
     renderRunAudit(data);
@@ -904,7 +1071,10 @@
       ["CLI 生产者 / Observation run_id", (result.core_version || "未取得") + " / " + (result.core_run_id || "未取得")],
       ["CLI 开始时刻（Unix 毫秒）", result.started_unix_ms === null || result.started_unix_ms === undefined ? "未取得" : String(result.started_unix_ms)],
       ["View 终态时间", data.at || "未取得"],
-      ["观测值", "未请求实际参数值和变量值"],
+      ["观测值", activeRun.observe.parameters.length || activeRun.observe.variables.length
+        ? ("参数 " + (activeRun.observe.parameters.join("、") || "无") + " · 变量 " +
+          (activeRun.observe.variables.join("、") || "无") + (activeRun.observe.text ? " · 包含文本" : ""))
+        : "未选择采集实际参数值或变量值"],
       ["适用范围", "可核验静态身份见上。文件内容、时间或外部环境可能变化，仍需独立核验。"]
     ];
     items.textContent = "";
@@ -1142,7 +1312,9 @@
     if (!status || status === "verified") return;
     var summary = $("#mq-run-summary");
     if (!summary) return;
-    var message = status === "rejected"
+    var message = status === "stale"
+      ? "文稿或依赖已变化。请刷新页面后重新确认执行，以查看当前源码的运行标注。"
+      : status === "rejected"
       ? "CLI 在开始运行前拒绝了本次调用，未建立源码观察绑定。"
       : status === "invalid"
       ? "Observation 与本次 Analysis 不匹配或格式无效：不绘制执行标注，也不声称观察到完整过程。"
@@ -1150,12 +1322,17 @@
     appendLine(summary, "p", "mq-run-warning", message);
   }
 
-  function renderTrace(trace, historical) {
+  function renderTrace(trace) {
     var summary = $("#mq-run-summary");
     var wrap = $("#mq-run-observation-wrap");
     var list = $("#mq-run-events");
     if (!wrap || !list) return;
     list.textContent = "";
+    if (trace && (trace.stale || (activeRun && activeRun.sourceStale))) {
+      wrap.hidden = true;
+      renderTraceStatus("stale");
+      return;
+    }
     if (!trace || trace.status !== "verified") {
       wrap.hidden = true;
       renderTraceStatus(trace && trace.status ? trace.status : "unavailable");
@@ -1163,9 +1340,6 @@
     }
     wrap.hidden = false;
     if (summary) {
-      if (trace.stale) {
-        appendLine(summary, "p", "mq-run-warning", "Observation 属于运行时的源码：当前源码已变化，本次不绘制执行标注。");
-      }
       if (trace.truncated) {
         var label = trace.truncated.label || (trace.truncated.reason + "（上限 " + trace.truncated.limit + "）");
         appendLine(summary, "p", "mq-run-warning", "Observation 被截断：" + label + "；这不代表程序终止。");
@@ -1181,37 +1355,202 @@
     if (entryEvents.length > 200) {
       appendLine(list, "li", "mq-colophon", "仅显示前 200 条（共 " + entryEvents.length + " 条）。");
     }
-    if (!trace.stale && !historical) {
-      var bySource = {};
-      $$("[data-source-id]").forEach(function (element) {
-        bySource[element.dataset.sourceId] = element;
-      });
-      var grouped = {};
-      entryEvents.forEach(function (event) {
-        if (!event.source_id || !bySource[event.source_id]) return;
-        if (!grouped[event.source_id]) grouped[event.source_id] = [];
-        grouped[event.source_id].push(event);
-      });
-      Object.keys(grouped).forEach(function (sourceId) {
-        var group = grouped[sourceId];
-        var last = group[group.length - 1];
-        var kinds = [];
-        group.forEach(function (event) {
-          if (kinds.indexOf(event.kind) < 0) kinds.push(event.kind);
-        });
-        var chip = document.createElement("span");
-        chip.className = "mq-run-chip";
-        chip.dataset.viewChip = "1";
-        chip.dataset.annotationSource = "observation";
-        chip.dataset.runSeq = String(last.seq);
-        chip.dataset.runKind = kinds.join(",");
-        var text = last.detail || last.kind;
-        if (group.length > 3) text += " ×" + group.length;
-        chip.textContent = text;
-        chip.title = "本次 Observation 事件：" + group.length + " 条（" + kinds.join(",") + "）";
-        bySource[sourceId].appendChild(chip);
-      });
+    if (trace.analysis_digest === reader.dataset.analysisDigest) {
+      showInvocations(entryEvents);
     }
+  }
+
+  var invocationView = null;
+
+  function resetInvocationView() {
+    invocationView = null;
+    $$("[data-invocation-for]").forEach(function (panel) {
+      panel.hidden = true;
+      panel.replaceChildren();
+    });
+    $$("[data-invocation-selected]").forEach(function (site) { delete site.dataset.invocationSelected; });
+    $$("[data-view-chip]").forEach(function (note) {
+      note.classList.remove("mq-run-chip");
+      delete note.dataset.viewChip;
+      delete note.dataset.annotationSource;
+      delete note.dataset.runSeq;
+      delete note.dataset.runKind;
+      $("[data-run-note]", note).remove();
+    });
+    scheduleSideNotes();
+  }
+
+  function observationValue(event) {
+    var states = { not_requested: "未采集", redacted: "已隐藏", truncated: "采集截断", unsupported: "不支持采集" };
+    var value = event.value_state === "observed"
+      ? (event.value_type === "Text" ? JSON.stringify(event.value_display) : event.value_display)
+      : [event.value_type, states[event.value_state]].filter(Boolean).join(" · ");
+    return event.detail + " = " + value + (event.parameter_source === "default" ? "（默认）" : "");
+  }
+
+  function eventLabel(event, frame) {
+    switch (event.kind) {
+      case "parameter.observed":
+      case "variable.assigned": return observationValue(event);
+      case "branch.eval": return event.detail === "then" ? "成立 · 进入分支" : "不成立 · 跳过分支";
+      case "loop.iteration": return event.detail === "continue" ? "继续循环" : "退出循环";
+      case "control.break": return "跳出循环";
+      case "control.continue": return "继续下一轮";
+      case "return":
+        return "返回 " + (frame.parent === null && invocationView.result !== null
+          ? invocationView.result : event.detail + " · 仅类型");
+      case "call.enter": return "调用 " + (event.function_id || "").split("::").pop();
+      case "effect": return event.operation + " · " + event.detail;
+      default: return event.detail || event.kind;
+    }
+  }
+
+  function showInvocations(events) {
+    var frames = new Map();
+    var byFunction = new Map();
+    events.forEach(function (event) {
+      if (!event.frame_id) return;
+      if (event.kind === "call.enter") {
+        var calls = byFunction.get(event.function_id) || [];
+        var frame = { id: event.frame_id, parent: event.parent_frame_id, functionId: event.function_id,
+          position: calls.length + 1, caller: event.source_id, sites: new Map(), parameters: [], returned: null, exit: null };
+        frames.set(frame.id, frame);
+        calls.push(frame);
+        byFunction.set(frame.functionId, calls);
+      }
+      var owner = frames.get(event.kind === "call.enter" ? event.parent_frame_id : event.frame_id);
+      if (!owner) return;
+      if (event.kind === "parameter.observed") owner.parameters.push(event);
+      if (event.kind === "return") owner.returned = event;
+      if (event.kind === "call.exit") owner.exit = event.detail;
+      if (event.source_id) {
+        var visits = owner.sites.get(event.source_id) || [];
+        visits.push(event);
+        owner.sites.set(event.source_id, visits);
+      }
+    });
+
+    var result = activeRun.terminalEvent.result;
+    invocationView = {
+      frames: frames, calls: byFunction, selected: activeRun.selectedFrames,
+      result: result && result.core_run_status === "ok" ? result.value_text : null,
+      panels: new Map(), sites: new Map()
+    };
+    $$("[data-invocation-for]", article).forEach(function (panel) {
+      invocationView.panels.set(panel.dataset.invocationFor, panel);
+    });
+    $$(".mq-execution-site", article).forEach(function (site) {
+      var owner = site.dataset.executionOwner;
+      var sites = invocationView.sites.get(owner) || [];
+      sites.push(site);
+      invocationView.sites.set(owner, sites);
+    });
+    invocationView.panels.forEach(function (_, id) {
+      var frames = byFunction.get(id);
+      if (frames && frames.length) activateFrame(invocationView.selected.get(id) || frames[0].id);
+    });
+  }
+
+  function frameButton(parent, label, frameId, sourceId) {
+    var button = appendLine(parent, "button", "mq-invocation-jump", label);
+    button.type = "button";
+    button.dataset.action = "jump-invocation";
+    button.dataset.frame = frameId;
+    if (sourceId) button.dataset.jumpSource = sourceId;
+  }
+
+  function activateFrame(frameId) {
+    var frame = invocationView && invocationView.frames.get(frameId);
+    var panel = frame && invocationView.panels.get(frame.functionId);
+    if (!panel) return null;
+    invocationView.selected.set(frame.functionId, frameId);
+    panel.replaceChildren();
+    panel.hidden = false;
+    panel.dataset.frame = frameId;
+
+    var calls = invocationView.calls.get(frame.functionId);
+    var picker = appendLine(panel, "label", "mq-invocation-picker", "调用记录");
+    var select = appendLine(picker, "select", "", "");
+    select.setAttribute("aria-label", panel.dataset.invocationLabel + " 的调用记录");
+    calls.forEach(function (call) {
+      var args = call.parameters.filter(function (param) { return param.value_state === "observed"; })
+        .map(observationValue).join("，");
+      select.add(new Option("第 " + call.position + " 次" + (args ? " · " + Array.from(args).slice(0, 60).join("") : ""), call.id));
+    });
+    select.value = frameId;
+    select.addEventListener("change", function () {
+      activateFrame(select.value).querySelector("select").focus({ preventScroll: true });
+    });
+    var result = frame.returned ? eventLabel(frame.returned, frame)
+      : frame.exit ? "调用结束 · " + frame.exit : "未观察到调用结束";
+    appendLine(panel, "span", "mq-invocation-outcome", result);
+    if (frame.parameters.length) {
+      appendLine(panel, "span", "mq-invocation-params", frame.parameters.map(observationValue).join("，"));
+    }
+    if (frame.caller && frame.parent && invocationView.panels.has(invocationView.frames.get(frame.parent)?.functionId)) {
+      frameButton(panel, "回到调用处", frame.parent, frame.caller);
+    }
+    (invocationView.sites.get(frame.functionId) || []).forEach(function (site) {
+      var visits = site.dataset.sourceIds.split(" ").flatMap(function (id) { return frame.sites.get(id) || []; });
+      updateSideNote(site, visits.sort(function (a, b) { return a.seq - b.seq; }), frame);
+    });
+    scheduleSideNotes();
+    return panel;
+  }
+
+  function updateSideNote(site, visits, frame) {
+    var note = $(".mq-side-note", site);
+    site.dataset.invocationSelected = "true";
+    var old = $("[data-run-note]", note);
+    if (old) old.remove();
+    note.classList.toggle("mq-run-chip", visits.length > 0);
+    if (!visits.length) {
+      delete note.dataset.viewChip;
+      delete note.dataset.annotationSource;
+      delete note.dataset.runSeq;
+      delete note.dataset.runKind;
+      return;
+    }
+    note.dataset.viewChip = "1";
+    note.dataset.annotationSource = "observation";
+    note.dataset.runKind = Array.from(new Set(visits.map(function (event) { return event.kind; }))).join(",");
+    var content = appendLine(note, "span", "mq-side-observation", "");
+    content.dataset.runNote = "1";
+    var value = appendLine(content, "span", "mq-side-value", "");
+    var jump = appendLine(content, "span", "mq-side-jump", "");
+    var call = visits.find(function (event) { return event.kind === "call.enter"; });
+    var assigned = visits.find(function (event) { return event.kind === "variable.assigned"; });
+    if (call && assigned && visits.length === 2) {
+      note.dataset.runSeq = String(assigned.seq);
+      value.textContent = observationValue(assigned);
+      if (invocationView.panels.has(call.function_id)) frameButton(jump, "查看调用", call.frame_id);
+      return;
+    }
+    function show(index) {
+      var event = visits[index];
+      note.dataset.runSeq = String(event.seq);
+      value.textContent = eventLabel(event, frame);
+      jump.replaceChildren();
+      if (event.kind === "call.enter" && invocationView.panels.has(event.function_id)) {
+        frameButton(jump, "查看调用", event.frame_id);
+      }
+      scheduleSideNotes();
+    }
+    if (visits.every(function (event) { return event.kind === "parameter.observed"; })) {
+      note.dataset.runSeq = String(visits[visits.length - 1].seq);
+      value.textContent = visits.map(observationValue).join("，");
+      return;
+    }
+    if (visits.length > 1) {
+      var select = appendLine(content, "select", "mq-side-visits", "");
+      select.setAttribute("aria-label", $(".mq-side-label", note).textContent + "的观察记录");
+      visits.forEach(function (event, index) {
+        var short = Array.from(eventLabel(event, frame)).slice(0, 34).join("");
+        select.add(new Option((index + 1) + "/" + visits.length + " · " + short, String(index)));
+      });
+      select.addEventListener("change", function () { show(Number(select.value)); });
+    }
+    show(0);
   }
 
   function cancelRun() {
@@ -1244,7 +1583,9 @@
     closeAllDialogs();
     closeActiveObserver();
     activeRun = null;
-    functionRuns.clear();
+    recentRuns = [];
+    runOrdinal = 0;
+    renderRunHistory();
     $$(".mq-function-interaction").filter(function (panel) { return !panel.hidden; }).forEach(updateApplicability);
     var panel = runPanel();
     if (panel) {
@@ -1283,13 +1624,17 @@
     if (event.target && event.target.id === "mq-search-input") {
       renderSearch(event.target.value);
     }
-    if (event.target && (event.target.id === "mq-grant-read" || event.target.id === "mq-grant-write")) {
+    if (event.target && ["mq-grant-read", "mq-grant-write", "mq-observe-parameters", "mq-observe-variables", "mq-observe-text"].includes(event.target.id)) {
       updateRunPreview();
     }
     var panel = event.target.closest ? event.target.closest(".mq-function-interaction") : null;
     if (panel) updateApplicability(panel);
   });
   document.addEventListener("change", function (event) {
+    if (event.target && event.target.id === "mq-run-history" && !runBusy) {
+      var run = recentRuns.find(function (previous) { return previous.runId === event.target.value; });
+      if (run) showHistoricalRun(run);
+    }
     if (event.target && (event.target.id === "mq-export-confirm" || event.target.id === "mq-export-partial")) {
       updateExportConfirm();
     }
@@ -1314,6 +1659,7 @@
   });
 
   document.addEventListener("toggle", function (event) {
+    scheduleSideNotes();
     if (event.target && event.target.classList.contains("mq-diagnostics")) {
       try {
         window.localStorage.setItem("marqdo.view.diagnostics", event.target.open ? "1" : "0");
@@ -1360,7 +1706,11 @@
   if (typeof ResizeObserver !== "undefined") {
     var dock = $(".mq-dock");
     if (dock) new ResizeObserver(syncDockInset).observe(dock);
+    if (article) new ResizeObserver(scheduleSideNotes).observe(article);
   }
   window.addEventListener("resize", syncDockInset);
+  window.addEventListener("resize", scheduleSideNotes);
+  if (document.fonts) document.fonts.ready.then(scheduleSideNotes);
+  scheduleSideNotes();
   syncDockInset();
 })();

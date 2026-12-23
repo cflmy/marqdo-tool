@@ -540,3 +540,345 @@ fn strict_mode_run_request_is_rejected_by_view_validation() {
     );
     assert_eq!(err.exit_code(), 2);
 }
+
+fn multi_module_analysis() -> serde_json::Value {
+    let helper_source = "## @exec area\n`return 1`\n";
+    let helper_len = helper_source.len() as u64;
+    let helper_heading_end = "## @exec area".len() as u64;
+    let helper_module_id = "root:fixture@0.1.0::helper.mq.md";
+    let helper_fn_id = format!("{helper_module_id}::area");
+    let helper_nested_fn_id = format!("{helper_module_id}::Geometry.circle");
+    let helper_unit_id = format!("{helper_module_id}#area");
+
+    let index_source = "## @exec main\n\n`a = helper.area()`\n\n`b = helper.Geometry.circle()`\n";
+    let index_len = index_source.len() as u64;
+    let index_heading_end = "## @exec main".len() as u64;
+    let call_a_start = index_source.find("helper.area()").unwrap() as u64;
+    let call_a_end = call_a_start + "helper.area()".len() as u64;
+    let stmt_a_start = index_source.find("a = helper.area()").unwrap() as u64;
+    let stmt_a_end = stmt_a_start + "a = helper.area()".len() as u64;
+    let call_b_start = index_source.find("helper.Geometry.circle()").unwrap() as u64;
+    let call_b_end = call_b_start + "helper.Geometry.circle()".len() as u64;
+    let stmt_b_start = index_source.find("b = helper.Geometry.circle()").unwrap() as u64;
+    let stmt_b_end = stmt_b_start + "b = helper.Geometry.circle()".len() as u64;
+    let index_module_id = "root:fixture@0.1.0::index.mq.md";
+    let index_fn_id = format!("{index_module_id}::main");
+    let index_unit_id = format!("{index_module_id}#main");
+
+    // Modules are strictly sorted by canonical id (`helper.mq.md` < `index.mq.md`).
+    serde_json::json!({
+        "schema": "marqdo.analysis",
+        "producer": {
+            "name": "marqdo",
+            "version": "3.1.1-beta.2",
+            "markdown_profile": "marqdo.md.v1"
+        },
+        "project": {
+            "root_id": "root:fixture@0.1.0",
+            "identity_kind": "manifest",
+            "entry_module_id": index_module_id,
+            "lock_digest": "",
+            "manifest_digest": "",
+            "stdlib": null,
+            "extensions": []
+        },
+        "modules": [
+            {
+                "id": helper_module_id,
+                "package_instance_id": "root:fixture@0.1.0",
+                "relative_path": "helper.mq.md",
+                "source_digest": sha256_hex(helper_source.as_bytes()),
+                "source": helper_source,
+                "document": {
+                    "kind": "document",
+                    "span": {"start": 0, "end": helper_len},
+                    "children": []
+                },
+                "units": [
+                    {
+                        "id": format!("{helper_module_id}#"),
+                        "path": [],
+                        "parent_id": null,
+                        "kind": "root",
+                        "name": "",
+                        "level": 0,
+                        "mode": "knowledge",
+                        "mode_origin": "default",
+                        "mode_source_unit_id": format!("{helper_module_id}#"),
+                        "heading_span": null,
+                        "span": {"start": 0, "end": helper_len},
+                        "function": null
+                    },
+                    {
+                        "id": helper_unit_id,
+                        "path": ["area"],
+                        "parent_id": format!("{helper_module_id}#"),
+                        "kind": "function",
+                        "name": "area",
+                        "level": 2,
+                        "mode": "exec",
+                        "mode_origin": "explicit",
+                        "mode_source_unit_id": helper_unit_id,
+                        "heading_span": {"start": 0, "end": helper_heading_end},
+                        "span": {"start": 0, "end": helper_len},
+                        "function": helper_fn_id
+                    }
+                ],
+                "anchors": [],
+                "functions": [
+                    {
+                        "id": helper_fn_id,
+                        "unit_id": helper_unit_id,
+                        "local_name": "area",
+                        "namespace": null,
+                        "span": {"start": 0, "end": helper_len},
+                        "heading_span": {"start": 0, "end": helper_heading_end},
+                        "signature": {"kind": "explicit", "params": []},
+                        "effects": ["unknown"],
+                        "body": []
+                    },
+                    {
+                        "id": helper_nested_fn_id,
+                        "unit_id": helper_unit_id,
+                        "local_name": "circle",
+                        "namespace": "Geometry",
+                        "span": {"start": 0, "end": helper_len},
+                        "heading_span": {"start": 0, "end": helper_heading_end},
+                        "signature": {"kind": "explicit", "params": []},
+                        "effects": ["unknown"],
+                        "body": []
+                    }
+                ],
+                "imports": [],
+                "references": [],
+                "calls": [],
+                "resources": []
+            },
+            {
+                "id": index_module_id,
+                "package_instance_id": "root:fixture@0.1.0",
+                "relative_path": "index.mq.md",
+                "source_digest": sha256_hex(index_source.as_bytes()),
+                "source": index_source,
+                "document": {
+                    "kind": "document",
+                    "span": {"start": 0, "end": index_len},
+                    "children": []
+                },
+                "units": [
+                    {
+                        "id": format!("{index_module_id}#"),
+                        "path": [],
+                        "parent_id": null,
+                        "kind": "root",
+                        "name": "",
+                        "level": 0,
+                        "mode": "knowledge",
+                        "mode_origin": "default",
+                        "mode_source_unit_id": format!("{index_module_id}#"),
+                        "heading_span": null,
+                        "span": {"start": 0, "end": index_len},
+                        "function": null
+                    },
+                    {
+                        "id": index_unit_id,
+                        "path": ["main"],
+                        "parent_id": format!("{index_module_id}#"),
+                        "kind": "function",
+                        "name": "main",
+                        "level": 2,
+                        "mode": "exec",
+                        "mode_origin": "explicit",
+                        "mode_source_unit_id": index_unit_id,
+                        "heading_span": {"start": 0, "end": index_heading_end},
+                        "span": {"start": 0, "end": index_len},
+                        "function": index_fn_id
+                    }
+                ],
+                "anchors": [],
+                "functions": [
+                    {
+                        "id": index_fn_id,
+                        "unit_id": index_unit_id,
+                        "local_name": "main",
+                        "namespace": null,
+                        "span": {"start": 0, "end": index_len},
+                        "heading_span": {"start": 0, "end": index_heading_end},
+                        "signature": {"kind": "explicit", "params": []},
+                        "effects": ["unknown"],
+                        "body": [
+                            {
+                                "kind": "assign",
+                                "target": "a",
+                                "span": {"start": stmt_a_start, "end": stmt_a_end},
+                                "value": {
+                                    "kind": "literal",
+                                    "type": "int",
+                                    "value": "0",
+                                    "span": {"start": call_a_start, "end": call_a_end}
+                                }
+                            },
+                            {
+                                "kind": "assign",
+                                "target": "b",
+                                "span": {"start": stmt_b_start, "end": stmt_b_end},
+                                "value": {
+                                    "kind": "literal",
+                                    "type": "int",
+                                    "value": "0",
+                                    "span": {"start": call_b_start, "end": call_b_end}
+                                }
+                            }
+                        ]
+                    }
+                ],
+                "imports": [
+                    {
+                        "alias": "helper",
+                        "target": "./helper.mq.md",
+                        "resolved": helper_module_id,
+                        "span": {"start": 0, "end": 1}
+                    }
+                ],
+                "references": [
+                    {
+                        "source": index_module_id,
+                        "source_unit": index_unit_id,
+                        "url": "./helper.mq.md#area",
+                        "span": {"start": 0, "end": 1},
+                        "state": "resolved",
+                        "target_kind": "module",
+                        "target_module": helper_module_id,
+                        "target_unit": helper_unit_id,
+                        "candidate_package_instance_id": "root:fixture@0.1.0",
+                        "candidate_path": "helper.mq.md",
+                        "fragment": "area",
+                        "candidates": []
+                    }
+                ],
+                "calls": [
+                    {
+                        "function": index_fn_id,
+                        "span": {"start": call_a_start, "end": call_a_end},
+                        "callee": {
+                            "kind": "member",
+                            "base": {"kind": "ident", "name": "helper"},
+                            "field": "area"
+                        },
+                        "state": "function",
+                        "target": helper_fn_id,
+                        "target_kind": "function",
+                        "target_owner": null,
+                        "reason": null
+                    },
+                    {
+                        "function": index_fn_id,
+                        "span": {"start": call_b_start, "end": call_b_end},
+                        "callee": {
+                            "kind": "member",
+                            "base": {
+                                "kind": "member",
+                                "base": {"kind": "ident", "name": "helper"},
+                                "field": "Geometry"
+                            },
+                            "field": "circle"
+                        },
+                        "state": "function",
+                        "target": helper_nested_fn_id,
+                        "target_kind": "function",
+                        "target_owner": null,
+                        "reason": null
+                    }
+                ],
+                "resources": []
+            }
+        ],
+        "diagnostics": []
+    })
+}
+
+#[test]
+fn multi_module_cross_module_calls_and_nested_member_callees_verify() {
+    let analysis = multi_module_analysis();
+    let verified = marqdo_view::protocol::analysis_v3::verify_analysis(
+        analysis.to_string().as_bytes(),
+        "index.mq.md",
+        None,
+    )
+    .expect("multi-module analysis should verify");
+    let projection = verified.projection;
+    assert_eq!(projection.modules.len(), 2);
+    assert_eq!(projection.calls.len(), 2);
+    assert_eq!(projection.calls[0].callee, "helper.area");
+    assert_eq!(
+        projection.calls[0].target.as_deref(),
+        Some("root:fixture@0.1.0::helper.mq.md::area")
+    );
+    assert_eq!(projection.calls[1].callee, "helper.Geometry.circle");
+    assert_eq!(
+        projection.calls[1].target.as_deref(),
+        Some("root:fixture@0.1.0::helper.mq.md::Geometry.circle")
+    );
+}
+
+#[test]
+fn multi_module_negative_cases_fail_closed() {
+    // 1. Target function absent from all loaded modules.
+    let mut missing_target = multi_module_analysis();
+    missing_target["modules"][1]["calls"][0]["target"] =
+        serde_json::json!("root:fixture@0.1.0::helper.mq.md::missing");
+    let err = marqdo_view::protocol::analysis_v3::verify_analysis(
+        missing_target.to_string().as_bytes(),
+        "index.mq.md",
+        None,
+    )
+    .unwrap_err();
+    assert_eq!(err.code(), "view.analysis_failed");
+
+    // 2. Caller (`call.function`) belongs to another module inside entry's `calls`.
+    let mut foreign_caller = multi_module_analysis();
+    foreign_caller["modules"][1]["calls"][0]["function"] =
+        serde_json::json!("root:fixture@0.1.0::helper.mq.md::area");
+    let err = marqdo_view::protocol::analysis_v3::verify_analysis(
+        foreign_caller.to_string().as_bytes(),
+        "index.mq.md",
+        None,
+    )
+    .unwrap_err();
+    assert_eq!(err.code(), "view.analysis_failed");
+
+    // 3. Duplicate function id across two modules.
+    let mut duplicate_fn = multi_module_analysis();
+    duplicate_fn["modules"][1]["functions"][0]["id"] =
+        serde_json::json!("root:fixture@0.1.0::helper.mq.md::area");
+    let err = marqdo_view::protocol::analysis_v3::verify_analysis(
+        duplicate_fn.to_string().as_bytes(),
+        "index.mq.md",
+        None,
+    )
+    .unwrap_err();
+    assert_eq!(err.code(), "view.analysis_failed");
+
+    // 4. Malformed nested callee (member whose base has empty ident name).
+    let mut bad_callee = multi_module_analysis();
+    bad_callee["modules"][1]["calls"][1]["callee"]["base"]["base"]["name"] = serde_json::json!("");
+    let err = marqdo_view::protocol::analysis_v3::verify_analysis(
+        bad_callee.to_string().as_bytes(),
+        "index.mq.md",
+        None,
+    )
+    .unwrap_err();
+    assert_eq!(err.code(), "view.analysis_failed");
+
+    // 5. Cross-module resolved reference whose target_unit does not exist in target_module.
+    let mut bad_target_unit = multi_module_analysis();
+    bad_target_unit["modules"][1]["references"][0]["target_unit"] =
+        serde_json::json!("root:fixture@0.1.0::helper.mq.md#missing");
+    let err = marqdo_view::protocol::analysis_v3::verify_analysis(
+        bad_target_unit.to_string().as_bytes(),
+        "index.mq.md",
+        None,
+    )
+    .unwrap_err();
+    assert_eq!(err.code(), "view.analysis_failed");
+}
