@@ -423,6 +423,18 @@ fn check_inner(context: &mut Context, options: &CheckOptions) -> Result<Report> 
         }
     }
     if selected.is_empty() {
+        if crate::skill::proof_check::has_exec_theorem_tables(entry.entry()) {
+            diagnostics.push(
+                Diagnostic::warning(
+                    codes::REPORT_NO_TARGETS,
+                    "no `@knowledge` H2 with `### 证明依赖` found, but this document has `@exec` theorem tables",
+                )
+                .with_hint(format!(
+                    "run `marqdo prove skill {}` to verify `@exec` theorem tables with the zero-Mathlib proof library",
+                    options.entry.display()
+                )),
+            );
+        }
         return Ok(empty_report(
             context,
             "check",

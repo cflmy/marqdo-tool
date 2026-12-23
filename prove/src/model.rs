@@ -599,7 +599,9 @@ mod tests {
             units: vec![],
             anchors: BTreeMap::new(),
             functions: vec![],
+            imports: vec![],
             references: vec![],
+            calls: vec![],
             resources: vec![],
             unit_by_id: HashMap::new(),
         }

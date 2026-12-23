@@ -1,0 +1,12 @@
+name = "marqdo-skill-proof"
+version = "0.1.0"
+defaultTargets = ["MarqdoProof", "MarqdoModularProof", "MarqdoEffects"]
+
+[[lean_lib]]
+name = "MarqdoProof"
+
+[[lean_lib]]
+name = "MarqdoModularProof"
+
+[[lean_lib]]
+name = "MarqdoEffects"

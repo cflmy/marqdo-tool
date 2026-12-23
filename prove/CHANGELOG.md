@@ -1,5 +1,31 @@
 # Changelog
 
+## 3.1.1-beta.2 (2026-12-23)
+
+### Added
+
+- Migrated the `v2.9.1` SKILL control-plane & modular composition proof
+  pipeline into `src/skill/` (`ir`, `types`, `proof_check`, `lower`, `offline`,
+  `emit`, `driver`, `cache`, `modular`), reusing the versionless 3.x
+  `marqdo.analysis` contract with zero new Cargo dependencies.
+- Added the bundled zero-Mathlib Lean 4 proof library under `lean/skill-proof/`
+  (`MarqdoProof.lean`, `MarqdoModularProof.lean`, `MarqdoEffects.lean`,
+  `lakefile.toml`, `lean-toolchain`, `README.md`), embedded via `include_str!`
+  in `src/skill/driver.rs`, with `scripts/check-proof-library.sh`.
+- Added CLI subcommands: `skill`, `emit`, `audit`, `compose`, `compose-replay`,
+  `library` (`--check`, `--export DIR`), and `clean`.
+- Typed `calls` (`Call`, `Callee`, `TargetOwner`) and exposed `imports` on
+  `analysis::ModuleData` with strict cross-module target validation.
+- Added actionable guidance in `check` when zero `@knowledge` targets exist
+  but `@exec` theorem tables are present.
+- Migrated 40 corpus fixtures under `tests/fixtures/skill/` plus new examples
+  (`examples/approval.mq.md`, `examples/knowledge-proof.mq.md`,
+  `examples/lib/{result,ticket}.mq.md`, `examples/modular-compose/`) and test
+  suites (`tests/skill_prove.rs`, `tests/skill_corpus.rs`).
+- Updated `scripts/package-tool.sh` to include `lean/skill-proof/`, run
+  `scripts/check-proof-library.sh`, and smoke-test `library --json` and
+  `skill examples/approval.mq.md --json`.
+
 ## 3.1.1-beta.1
 
 ### Changed

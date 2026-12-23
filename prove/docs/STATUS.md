@@ -5,7 +5,47 @@ plan, not a test report template, and not a release announcement. Anything not
 listed here is unverified, regardless of what `docs/DEVELOPMENT.md` describes as
 the target design.
 
-## Current baseline (2026-12-09)
+## Current baseline (2026-12-23)
+
+| Item | Value |
+| --- | --- |
+| Prove version | `3.1.1-beta.2` |
+| Upstream CLI | Marqdo `3.1.1-beta.4` (`/root/.marqdo/bin/marqdo`, `MARQDO_BIN`) |
+| Analysis contract | `marqdo.analysis` with no protocol version; consumes `document_ast`, `function_signature`, typed `calls`, and `imports` |
+| Tool manifest | `requires.protocols` only; no `schema_version`, `api_revision` or `analysis` |
+| Platform | Linux x86_64 verified locally |
+| Standalone Lean 4 | `Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)` (zero Mathlib) |
+
+### Bundled zero-Mathlib proof library (`lean/skill-proof/`)
+
+Verified by `bash scripts/check-proof-library.sh` (3/3 modules compiled with `lean -o`, zero errors, zero warnings) and `marqdo-prove library --check --json` (exit 0, `"compiled": true`):
+
+| Module | SHA-256 | Bytes |
+| --- | --- | --- |
+| `MarqdoProof.lean` | `df61c1afa70646a47d3ab3a5b0ef11d038ed7cadfc191b5d9a947013356dfd30` | 8776 |
+| `MarqdoModularProof.lean` | `69f8719a6898096a94ddb5233441f2432841bacf851b01f18b93d6639c8789d2` | 4420 |
+| `MarqdoEffects.lean` | `728f26a728293a8bd8746ee3fa886772bc0ab2651966f480e2c4265cf763f45a` | 2923 |
+| **Bundle digest** | `1c0387b94ec62e4c9973c26610d8108118a3ed50918a7a468db15e4350eaffe5` | — |
+
+### Executed local gates (2026-12-23)
+
+With `CARGO_HOME=/root/.cargo`, `MARQDO_BIN=/root/.marqdo/bin/marqdo`, `MARQDO_PROOF_REQUIRE_LEAN=1`, and standalone Lean 4.36.0 (`611c117`):
+
+| Command | Result |
+| --- | --- |
+| `cargo fmt --all -- --check` | PASS (exit 0) |
+| `cargo clippy --all-targets --locked -- -D warnings` | PASS (exit 0) |
+| `bash scripts/check-proof-library.sh <lean>` | PASS (exit 0; 3/3 modules, 0 errors, 0 warnings) |
+| `cargo test --locked` | PASS — **110 passed, 0 failed** (72 unit + 3 `analysis_document` + 11 `document_contract` + 12 `formula_contract` + 11 `skill_prove` + 1 `skill_corpus`) |
+| `skill_corpus` (40 fixtures from `v2.9.1:tests/prove/fixtures/`) | PASS — `offline_checked=25`, `lean_proved=26`, `lean_unproved=14`, zero divergence |
+| `bash scripts/package-tool.sh` | PASS (exit 0; `tool install`, `tool list`, `--build-info`, `library --json`, `skill examples/approval.mq.md --json`, `tool remove`) |
+| `target/release/marqdo-prove library --check --lean <lean> --json` | PASS (exit 0; `"compiled": true`) |
+| `target/release/marqdo-prove skill examples/approval.mq.md --require-lean --lean <lean> --emit <dir> --json` | PASS (exit 0; `"status": "proved"`, `"tier": "lean"`, 4/4 claims proved) |
+| `target/release/marqdo-prove compose examples/modular-compose/caller.mq.md --lean <lean> --out <dir> --json` | PASS (exit 0; `"status": "ok"`, `"lean_kernel_proved_model"`) |
+| `target/release/marqdo-prove compose-replay <cert> examples/modular-compose/caller.mq.md --lean <lean> --json` | PASS (exit 0; `"status": "replayed"`) |
+| `tests/e2e.rs` (11 Mathlib-backed `#[ignore]` tests) | `UNVERIFIED` (7 GiB Mathlib cache is not provisioned in this environment) |
+
+## Previous baseline (2026-12-09)
 
 | Item | Value |
 | --- | --- |

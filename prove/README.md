@@ -58,11 +58,59 @@ capability.
 * **Diagnostics**: `--build-info` prints one offline `marqdo.build-info` v1
   document (version, embedded source commit, platform, protocol revisions and
   the pinned Lean + Mathlib identity) for release evidence and user reports.
-* **CLI**: `check` and `replay` only. Exit codes: 0 all requested targets
-  verified (or no target), 1 at least one not verified, 2 engineering failure.
-  `--out` with exactly one requested target makes that directory the bundle;
-  with several targets it writes one self-contained bundle directory per target
-  under `PATH/<cache_key>/`.
+* **CLI**:
+  * Knowledge theorem proving (Mathlib backend): `check`, `replay`.
+  * SKILL control-plane & modular composition proving (bundled zero-Mathlib
+    proof library): `skill`, `emit`, `audit`, `compose`, `compose-replay`,
+    `library`, `clean`.
+  * Exit codes: 0 all requested targets verified (or no target), 1 at least
+    one not verified, 2 engineering failure.
+  * `--out` on `check` with exactly one requested target makes that directory
+    the bundle; with several targets it writes one self-contained bundle
+    directory per target under `PATH/<cache_key>/`.
+
+## Bundled zero-Mathlib proof library & SKILL control-plane proving
+
+The `v2.9.1` SKILL proof pipeline is migrated into `src/skill/` and backed by
+a bundled, zero-Mathlib Lean 4 proof library under `lean/skill-proof/`
+(embedded via `include_str!` in `src/skill/driver.rs`, zero `axiom`, zero
+`sorry`, no Mathlib download required):
+
+* `MarqdoProof.lean`: `Val`, `mqTruth`, `mqAccess`, `mqDisplayScalar` /
+  `mqDisplay`, arithmetic (`mqAdd`/`mqSub`/`mqMul`/`mqDiv`/`mqMod`/`mqNeg`),
+  comparisons and `@[simp]` lemmas, branch contradiction lemmas, boolean/list
+  helpers (`mqIndex`), `result.*` and 3.x `std:core` helpers (`mqCoreOk`,
+  `mqCoreError`), and pure-`Int` lemmas (`mqInt_mul_self_nonneg`,
+  `mqInt_add_nonneg`, `mqInt_mul_pos`).
+* `MarqdoModularProof.lean`: modular parameter-projection composition lemmas.
+* `MarqdoEffects.lean`: effect/trace model helpers.
+
+The `skill` command runs offline exact checking (`F1–F5`) first and, when a
+standalone Lean 4 binary is available (`--lean PATH` or `PATH`), checks Lean
+proof monotonicity against the offline result (never allowing divergence).
+`library --check` compiles all three embedded modules directly with `lean -o`,
+and `library --export DIR` writes them out for inspection or external reuse.
+
+```sh
+export MARQDO_BIN=/path/to/marqdo
+
+# Inspect / verify / export the bundled zero-Mathlib proof library
+marqdo-prove library --json
+marqdo-prove library --check --lean /path/to/lean --json
+marqdo-prove library --export /tmp/marqdo-proof-lib
+
+# Prove SKILL control-plane theorem tables (offline + optional/required Lean 4)
+marqdo-prove skill examples/approval.mq.md --require-lean --lean /path/to/lean --emit /tmp/approval-emit --json
+marqdo-prove emit examples/approval.mq.md --out /tmp/approval-emit --json
+marqdo-prove audit examples/approval.mq.md --json
+
+# Modular forwarder composition proof and replay
+marqdo-prove compose examples/modular-compose/caller.mq.md --lean /path/to/lean --out /tmp/compose-out --json
+marqdo-prove compose-replay /tmp/compose-out/composed-<id>/composition-certificate.json examples/modular-compose/caller.mq.md --lean /path/to/lean --json
+
+# Remove local proof cache under .marqdo/
+marqdo-prove clean
+```
 
 ## What it deliberately does not do
 
@@ -86,9 +134,12 @@ src/
   lean.rs        fixed backend: trusted generation, search, export, replay
   certificate.rs single `marqdo.proof` bundle contract and content cache
   prove.rs       single orchestration of `check` / `replay`
-lean/            pinned Lean project (`lean-toolchain`, `lake-manifest.json`)
-examples/        author-facing `.mq.md` fixtures used by the tests
-tests/           real-CLI integration, formula/model contracts, acceptance
+  skill/         migrated 2.9+ SKILL control-plane & modular composition pipeline
+lean/            pinned Mathlib project (`lean-toolchain`, `lake-manifest.json`)
+  skill-proof/   bundled zero-Mathlib Lean 4 proof library (`MarqdoProof`, `MarqdoModularProof`, `MarqdoEffects`)
+examples/        author-facing `.mq.md` fixtures (incl. `approval.mq.md`, `knowledge-proof.mq.md`, `modular-compose/`)
+tests/           real-CLI integration, formula/model contracts, `skill_prove`, `skill_corpus` (40 fixtures)
+scripts/         `package-tool.sh`, `check-proof-library.sh`
 docs/            the specification and executed-evidence status
 tool.json        Marqdo CLI Tool manifest (versionless marqdo.analysis + named features)
 ```

@@ -43,7 +43,9 @@ pub struct ModuleData {
     pub units: Vec<Unit>,
     pub anchors: BTreeMap<String, String>,
     pub functions: Vec<Function>,
+    pub imports: Vec<Import>,
     pub references: Vec<Reference>,
+    pub calls: Vec<Call>,
     pub resources: Vec<Resource>,
     pub(crate) unit_by_id: HashMap<String, usize>,
 }
@@ -556,10 +558,7 @@ struct RawModule {
     functions: Vec<Function>,
     imports: Vec<Import>,
     references: Vec<Reference>,
-    /// Inert call-binding projection; the program-model bridge does not use
-    /// cross-function calls in the first release.
-    #[allow(dead_code)]
-    calls: Vec<serde_json::Value>,
+    calls: Vec<Call>,
     resources: Vec<Resource>,
 }
 
@@ -834,6 +833,49 @@ pub struct Reference {
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
+pub struct Call {
+    pub function: String,
+    pub span: Span,
+    pub callee: Callee,
+    pub state: String,
+    pub target: Option<String>,
+    pub target_kind: Option<String>,
+    pub target_owner: Option<TargetOwner>,
+    pub reason: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(tag = "kind", deny_unknown_fields)]
+pub enum Callee {
+    #[serde(rename = "ident")]
+    Ident { name: String },
+    #[serde(rename = "member")]
+    Member { base: Box<Callee>, field: String },
+    #[serde(rename = "expression")]
+    Expression { span: Span },
+}
+
+impl Callee {
+    /// Human-readable display name (`foo`, `alias.func`, `a.b.c`, or `<expr>`).
+    pub fn display(&self) -> String {
+        match self {
+            Callee::Ident { name } => name.clone(),
+            Callee::Member { base, field } => format!("{}.{field}", base.display()),
+            Callee::Expression { .. } => "<expr>".to_string(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct TargetOwner {
+    pub kind: String,
+    pub package: String,
+    pub digest: String,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct Resource {
     pub id: String,
     pub module_id: String,
@@ -972,10 +1014,22 @@ fn parse_and_validate(bytes: &[u8], entry_path: &Path, root: &Path) -> Result<Sn
         ));
     }
 
+    let mut loaded_function_ids = std::collections::HashSet::new();
+    for raw in &file.modules {
+        for function in &raw.functions {
+            if !loaded_function_ids.insert(function.id.clone()) {
+                return contract(format!(
+                    "duplicate function id `{}` across modules",
+                    function.id
+                ));
+            }
+        }
+    }
+
     let mut modules = BTreeMap::new();
     let mut instance_roots: HashMap<String, PathBuf> = HashMap::new();
     for raw in &file.modules {
-        let data = validate_module(raw)?;
+        let data = validate_module(raw, &loaded_function_ids)?;
         // Bind every package instance to a physical root inside the controlled
         // root. A module must not claim an absolute or escaping relative path.
         let physical = root.join(&data.relative_path);
@@ -1039,7 +1093,10 @@ fn parse_and_validate(bytes: &[u8], entry_path: &Path, root: &Path) -> Result<Sn
     })
 }
 
-fn validate_module(raw: &RawModule) -> Result<ModuleData> {
+fn validate_module(
+    raw: &RawModule,
+    loaded_function_ids: &std::collections::HashSet<String>,
+) -> Result<ModuleData> {
     if !raw.id.contains("::") {
         return contract("module.id is not a canonical module id");
     }
@@ -1288,6 +1345,66 @@ fn validate_module(raw: &RawModule) -> Result<ModuleData> {
         }
     }
 
+    let module_function_ids: std::collections::HashSet<&str> = raw
+        .functions
+        .iter()
+        .map(|function| function.id.as_str())
+        .collect();
+    for call in &raw.calls {
+        if !module_function_ids.contains(call.function.as_str()) {
+            return contract(format!(
+                "call.function `{}` does not belong to module `{}`",
+                call.function, raw.relative_path
+            ));
+        }
+        if !call.span.is_valid_in(&raw.source) {
+            return contract("call span is out of range");
+        }
+        validate_callee(&call.callee, &raw.source, 0)?;
+        match call.state.as_str() {
+            "function" => {
+                let target = call
+                    .target
+                    .as_deref()
+                    .ok_or_else(|| contract_error("function call is missing target"))?;
+                if call.target_kind.as_deref() != Some("function") || call.reason.is_some() {
+                    return contract("function call has inconsistent target_kind or reason");
+                }
+                if !loaded_function_ids.contains(target) {
+                    return contract(format!(
+                        "function call target `{target}` is not a loaded function"
+                    ));
+                }
+            }
+            "builtin" => {
+                if call.target.is_none()
+                    || call.target_kind.as_deref() != Some("builtin")
+                    || call.reason.is_some()
+                {
+                    return contract("builtin call has inconsistent fields");
+                }
+            }
+            "plugin" => {
+                if call.target.is_none()
+                    || call.target_kind.as_deref() != Some("plugin")
+                    || call.target_owner.is_none()
+                    || call.reason.is_some()
+                {
+                    return contract("plugin call has inconsistent fields");
+                }
+            }
+            "unresolved" => {
+                if call.target.is_some()
+                    || call.target_kind.is_some()
+                    || !matches!(call.reason.as_deref(), Some("dynamic" | "unbound"))
+                {
+                    return contract("unresolved call has inconsistent fields");
+                }
+            }
+            other => return contract(format!("call has unknown state `{other}`")),
+        }
+    }
+
     Ok(ModuleData {
         id: raw.id.clone(),
         package_instance_id: raw.package_instance_id.clone(),
@@ -1298,7 +1415,9 @@ fn validate_module(raw: &RawModule) -> Result<ModuleData> {
         units: raw.units.clone(),
         anchors,
         functions: raw.functions.clone(),
+        imports: raw.imports.clone(),
         references: raw.references.clone(),
+        calls: raw.calls.clone(),
         resources: raw.resources.clone(),
         unit_by_id: raw
             .units
@@ -1307,6 +1426,31 @@ fn validate_module(raw: &RawModule) -> Result<ModuleData> {
             .map(|(index, unit)| (unit.id.clone(), index))
             .collect(),
     })
+}
+
+fn validate_callee(callee: &Callee, source: &str, depth: usize) -> Result<()> {
+    if depth > 64 {
+        return contract("call callee nesting exceeds maximum depth");
+    }
+    match callee {
+        Callee::Ident { name } => {
+            if name.is_empty() {
+                return contract("call callee ident name is empty");
+            }
+        }
+        Callee::Member { base, field } => {
+            if field.is_empty() {
+                return contract("call callee member field is empty");
+            }
+            validate_callee(base, source, depth + 1)?;
+        }
+        Callee::Expression { span } => {
+            if !span.is_valid_in(source) {
+                return contract("call callee expression span is out of range");
+            }
+        }
+    }
+    Ok(())
 }
 
 fn is_ancestor(module: &RawModule, ancestor_id: &str, unit_id: &str) -> bool {
@@ -1659,7 +1803,9 @@ mod tests {
             units: vec![],
             anchors: BTreeMap::new(),
             functions: vec![],
+            imports: vec![],
             references: vec![],
+            calls: vec![],
             resources: vec![],
             unit_by_id: HashMap::new(),
         };

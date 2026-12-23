@@ -26,6 +26,7 @@ pub mod lean;
 pub mod linker;
 pub mod model;
 pub mod prove;
+pub mod skill;
 
 use serde::{Deserialize, Serialize};
 
@@ -81,6 +82,19 @@ pub fn build_info() -> serde_json::Value {
             "mathlib_revision": MATHLIB_REVISION,
             "bundled": false,
             "discovery": "MARQDO_PROVE_LEAN_ROOT / MARQDO_PROVE_LEAN_BIN_DIR",
+        },
+        "skill_proof_library": {
+            "bundled": true,
+            "mathlib_required": false,
+            "bundle_sha256": skill::driver::library_bundle_sha256(),
+            "modules": skill::driver::LIBRARY_FILES
+                .iter()
+                .map(|(name, src)| serde_json::json!({
+                    "name": name,
+                    "sha256": sha256_hex(src.as_bytes()),
+                }))
+                .collect::<Vec<_>>(),
+            "discovery": "--lean / MARQDO_PROOF_LEAN / PATH",
         },
     })
 }
